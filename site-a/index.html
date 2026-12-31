@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Only These Seconds — Narrator Oral-History Consent Vault</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d6e78'/%3E%3Cpath d='M6 16h3v6H6zm5-6h3v12h-3zm5 3h3v9h-3zm5-5h3v14h-3z' fill='%23fbf8f3'/%3E%3C/svg%3E">
+  <meta name="description" content="Sample-accurate 48 kHz oral-history consent vault: withdraw one sentence across every derivative edit locally, verify cleared WAV bytes, and reconcile cross-origin studio handoffs across lost replies.">
+  <link rel="agent-manifest" href="./agent-manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/vault-page.js"></script>
+  <script type="module" src="./site.js"></script>
+</head>
+<body>
+  <header class="origin-bar">
+    <div class="origin-bar-inner">
+      <div class="brand-lockup">
+        <span class="vault-badge">Origin A · Narrator Vault</span>
+        <p class="brand-title">Only These Seconds</p>
+        <span class="origin-pill" id="vault-origin-pill">origin loading…</span>
+      </div>
+      <nav class="persona-switch" aria-label="Switch persona across origins">
+        <span class="persona-btn active" aria-current="page">Narrator Vault (Origin A)</span>
+        <a id="switch-to-producer" class="persona-btn" href="https://yusufnik.github.io/only-these-seconds/" target="ots_producer_tab" rel="noopener">Producer Studio (Origin B) ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="vault-main">
+    <section class="hero-grid" aria-labelledby="hero-heading">
+      <div>
+        <p class="eyebrow">Federated Oral-History Consent · Open Agentic Web MVP 0.3</p>
+        <h1 id="hero-heading">&ldquo;I said yes to the interview. I never said yes to that sentence in the trailer.&rdquo;</h1>
+        <p class="lead">
+          Withdraw a single sentence from a <strong>48 kHz oral-history master</strong> kept strictly inside your browser.
+          Deterministic PCM code excises those exact samples from <em>every</em> studio cut — including a promo trailer the producer forgot still reused it — strips all RIFF metadata, and delivers only cleared WAV bytes to Origin B behind reload-safe write verification.
+        </p>
+
+        <div class="tour-strip" role="group" aria-label="Quick judge walkthrough">
+          <button type="button" class="tour-step-btn" id="step-fetch-peer-btn">
+            <span class="tour-step-num">Step 1 · Cross-Origin Read</span>
+            <span class="tour-step-label">Fetch Studio Cuts (Origin B)</span>
+            <span class="tour-step-sub" id="step-fetch-sub">Consent + Agent Customs bridge read</span>
+          </button>
+          <button type="button" class="tour-step-btn" id="step-withdraw-cue3-btn">
+            <span class="tour-step-num">Step 2 · Sample-Exact Cut</span>
+            <span class="tour-step-label">Withdraw Cue 3 (&ldquo;Tom&rsquo;s flat&rdquo;)</span>
+            <span class="tour-step-sub" id="step-withdraw-sub">Excises 284,703 × 2 = 569,406 samples</span>
+          </button>
+          <button type="button" class="tour-step-btn" id="step-handoff-btn">
+            <span class="tour-step-num">Step 3 · Sealed Owner Commit</span>
+            <span class="tour-step-label">Hand Off Cleared Cuts to Studio</span>
+            <span class="tour-step-sub" id="step-handoff-sub">Try &ldquo;Lose reply&rdquo; + Reload recovery</span>
+          </button>
+        </div>
+      </div>
+
+      <aside class="privacy-card" aria-label="Private local-only browser boundary">
+        <h3>Strictly Browser-Local Boundary</h3>
+        <ul class="privacy-list">
+          <li><span>Master 48 kHz WAV</span><strong class="mono">On-device only</strong></li>
+          <li><span>Archive Handle (<code id="private-handle-val">NR-4412-PRIVATE</code>)</span><strong class="mono">sly_data blocked</strong></li>
+          <li><span>RIFF Metadata (<code>LIST/INFO</code>)</span><strong class="mono">Stripped (0 chunks)</strong></li>
+          <li><span>Embargo Rationale</span><strong class="mono">0 bytes outbound</strong></li>
+          <li><span>Peer Guard</span><strong class="mono" id="customs-guard-pill">Agent Customs · Strict</strong></li>
+        </ul>
+      </aside>
+    </section>
+
+    <!-- Interactive Master Waveform & Transcript Studio -->
+    <section class="panel" aria-labelledby="master-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="master-heading">Master Recording &amp; Sentence Withdrawal Matrix</h2>
+          <p class="lead" style="margin:0;font-size:0.86rem;">
+            Synthetic spoken fixture: <em>Mill Street Bakery — 1998 Flood Oral History</em> (48,000 Hz mono 16-bit PCM, 28.04 s, 1,346,042 samples).
+          </p>
+        </div>
+        <div class="action-row">
+          <span class="pill pill-teal" id="vault-version-pill">Vault v0</span>
+          <span class="pill" id="peer-source-pill">Cut Plan: Cached Preview</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="reset-vault-btn">Reset Withdrawals</button>
+        </div>
+      </div>
+
+      <div class="waveform-wrap">
+        <div class="waveform-header">
+          <strong class="mono" id="master-wave-status">Loading 48 kHz master PCM WAV…</strong>
+          <div class="waveform-legend">
+            <span><span class="legend-dot" style="background:#3bb5c2;"></span>Approved PCM</span>
+            <span><span class="legend-dot" style="background:#e89b3c;"></span>Reused in Promo Trailer</span>
+            <span><span class="legend-dot" style="background:#e0533c;"></span>Withdrawn (Excised from Bytes)</span>
+          </div>
+        </div>
+        <canvas id="master-waveform" class="wave-canvas" width="1120" height="112" aria-label="Master recording waveform timeline"></canvas>
+        <div class="master-audio-row">
+          <audio id="master-audio-player" controls preload="auto"></audio>
+          <span class="mono" style="font-size:0.78rem;color:#c7d4dc;" id="master-meta-badge">Master RIFF chunks: LIST/INFO present (stripped on export)</span>
+        </div>
+      </div>
+
+      <div id="cue-list" class="cue-list" role="region" aria-label="Interview sentences"></div>
+      <div id="vault-feedback" class="status-box" role="status" aria-live="polite">
+        Listen to the master recording above, or click <strong>Step 1</strong> to fetch Harborlight Studio&rsquo;s live cut plans from Origin B, then <strong>Step 2</strong> to pull Cue 3 from both cuts.
+      </div>
+    </section>
+
+    <!-- Adaptive Repair Studio (morphs open automatically when redaction breaks a broadcast duration slot) -->
+    <section id="repair-studio-panel" class="repair-panel" aria-labelledby="repair-heading" hidden>
+      <div class="panel-head" style="border-bottom-color:#e2c287;margin-bottom:8px;">
+        <div>
+          <p class="eyebrow" style="color:var(--amber);">Adaptive Permission Surface · Duration Constraint Triggered</p>
+          <h2 id="repair-heading">Removing Cue 3 Shortened the Promo Trailer Below 8.50 s</h2>
+        </div>
+        <span class="pill pill-vermilion" id="repair-shortfall-pill">Shortfall: 3.31 s</span>
+      </div>
+      <p class="lead" style="margin:0;color:#4f3107;">
+        Withdrawing Cue 3 excised <strong>284,703 samples</strong> from the Season 4 Promo Trailer, dropping it from <strong>11.12 s</strong> to <strong>5.19 s</strong> (Harborlight Studio&rsquo;s broadcast slot requires <strong>8.50–14.00 s</strong>). Pick a valid repair below or ask the assistant for CRUSE repair choices:
+      </p>
+      <div id="repair-options-grid" class="repair-options" role="radiogroup" aria-label="Valid trailer repair choices"></div>
+    </section>
+
+    <!-- Side-by-side Live Redacted Derivative Cut Players -->
+    <section class="panel" aria-labelledby="cuts-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="cuts-heading">Rebuilt Cleared Studio Cuts (Audible Before/After + Byte Proof)</h2>
+          <p class="lead" style="margin:0;font-size:0.86rem;">
+            Press Play on each rebuilt WAV below to hear that withdrawn samples are physically absent from the bytes — not muted or masked.
+          </p>
+        </div>
+        <span class="pill pill-teal" id="aggregate-excised-pill">Excised: 0 samples · Forbidden surviving: 0</span>
+      </div>
+      <div id="cuts-grid" class="cuts-grid"></div>
+    </section>
+
+    <!-- Sealed Handoff & Reload-Safe Reconciliation Bar -->
+    <section id="handoff-section" class="handoff-bar" aria-labelledby="handoff-heading">
+      <div>
+        <h2 id="handoff-heading" style="margin:0 0 4px;font-size:1.15rem;">Sealed Top-Level Studio Handoff &amp; Lost-Reply Recovery</h2>
+        <p id="handoff-summary-line" style="margin:0;font-size:0.88rem;color:var(--muted);">
+          Seal your cleared WAV + WebVTT package, then open Harborlight Studio&rsquo;s top-level confirmation window on Origin B.
+        </p>
+      </div>
+      <div class="action-row">
+        <button type="button" class="btn btn-secondary" id="seal-package-btn">1. Seal Release Package</button>
+        <button type="button" class="btn" id="open-studio-handoff-btn">2. Deliver to Studio (Origin B)</button>
+        <button type="button" class="btn btn-vermilion" id="reconcile-studio-btn" hidden>Check Studio Status (Reconcile)</button>
+      </div>
+    </section>
+
+    <!-- Reusable Community Module Drawer: <oaw-write-witness> -->
+    <section class="panel" aria-labelledby="witness-heading">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Reusable Community Building Block · Zero Dependencies</p>
+          <h2 id="witness-heading">Write Witness, Hash-Chained Proof &amp; Spec §6 Fault Deck</h2>
+          <p class="lead" style="margin:0;font-size:0.86rem;">
+            Drop-in <code>&lt;oaw-write-witness&gt;</code> module proving reload-safe unknown-outcome locks, zero duplicate commits, and Spec §6 stops.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="run-benchmark-btn">Run 12-Case Redaction Benchmark</button>
+      </div>
+      <oaw-write-witness id="vault-witness-drawer" open></oaw-write-witness>
+      <div id="benchmark-output" hidden style="margin-top:16px;"></div>
+    </section>
+
+    <!-- Official Open Agentic Web Browser Runtime Assistant -->
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Only These Seconds (Narrator Assistant)</h2>
+      <p>
+        Ask which cuts reuse a sentence, withdraw specific seconds across documentary and trailer edits, get CRUSE repair options,
+        consult <strong>Harborlight Community Radio Studio</strong> on Origin B after a consent card, or seal a verified release package.
+      </p>
+      <p class="assistant-note">
+        Your messages and public cue/cut metadata go only to the LLM router you select in AI model settings below (<strong>Connect with Otari</strong>, <strong>Connect with OpenRouter</strong>, or BYOK).
+        Raw audio bytes, archive handle <code>NR-4412-PRIVATE</code>, and private embargo notes never leave this browser. Irreversible release sealing always opens a browser confirmation dialog.
+      </p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the full zero-key Narrator Vault above.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="vault-footer">
+    <span>Only These Seconds · Open Source (Apache-2.0) · Synthetic Spoken Fixture (Zero Personal Records)</span>
+    <span>Protected by self-hosted Agent Customs · <code>oaw-write-witness</code> · <a id="footer-studio-link" href="https://yusufnik.github.io/only-these-seconds/" target="ots_producer_tab" rel="noopener">Harborlight Studio (Origin B)</a></span>
+  </footer>
+</body>
+</html>

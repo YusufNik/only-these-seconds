@@ -1,0 +1,87 @@
+{
+  "brand": "Only These Seconds — Narrator Vault",
+  "networks": [
+    {
+      "name": "narrator_vault",
+      "front_man": "narrator_concierge",
+      "hocon": "./narrator_vault.network.json",
+      "description": "Review your Mill Street 1998 oral-history recording locally, check which studio cuts reuse a sentence, withdraw specific seconds across all cuts, repair shortened trailers, and prepare a verified release package.",
+      "tags": [
+        "agentified-website",
+        "oral-history",
+        "privacy-first",
+        "mvp-0.3"
+      ],
+      "sample_queries": [
+        "Which producer cuts reuse my sentence about my brother-in-law Tom, and how many seconds are affected?",
+        "Preview withdrawing cue-3 from both the radio documentary and the promo trailer.",
+        "Withdraw cue-3 from both radio_documentary and promo_teaser, then apply the opening-clip repair to fix the trailer slot.",
+        "Prepare the verified release package for Harborlight Studio at the current version.",
+        "Ask Harborlight Community Radio Studio what clip ranges and duration limits are in its current cut plan.",
+        "Can you publish directly to FM radio or send my raw unredacted master audio to the studio?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://yusufnik.github.io"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the partner sites in allowed_peers, after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "narrator_vault",
+    "front_man": "narrator_concierge",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#135d66"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "narrator_vault",
+        "front_man": "narrator_concierge",
+        "aliases": [
+          "narrator_vault",
+          "narrator_concierge"
+        ],
+        "url": "narrator_vault"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_vault_state",
+      "preview_redaction",
+      "set_sentence_redaction",
+      "apply_cut_repair",
+      "prepare_release_package",
+      "get_vault_public_terms"
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+/agent-manifest.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/narrator_vault.network.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/links.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/agent-mcp.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/.well-known/nsdeploy.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/.well-known/nsdeploy-agent.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/.well-known/agent-card.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/.well-known/agentguard-attestation.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=60
+
+/runtime/sandbox-worker.js
+  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -1,0 +1,82 @@
+{
+  "brand": "Harborlight Community Radio Studio",
+  "networks": [
+    {
+      "name": "harborlight_studio",
+      "front_man": "producer_desk",
+      "hocon": "./harborlight_studio.network.json",
+      "description": "Inspect Harborlight Community Radio's 48 kHz edit decision lists, broadcast release terms, slot duration rules, and studio edition compliance.",
+      "tags": [
+        "agentified-website",
+        "oral-history",
+        "community-radio",
+        "mvp-0.3"
+      ],
+      "sample_queries": [
+        "Which cuts reuse clips from the Mill Street 1998 interview, and what are their exact sample ranges?",
+        "What are Harborlight Studio's broadcast release terms and duration limits for the promo teaser?",
+        "Select the promo_teaser edition draft and check its broadcast slot constraints.",
+        "Record studio compliance acceptance for edition season4-ep07-mill-street at the current revision.",
+        "Can you edit the narrator's raw master recording or store their private archive rationale?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Leaf studio origin: serves public read-only cut plans and release terms via its bridge and calls no external peer networks."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "harborlight_studio",
+    "front_man": "producer_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1b3a4b"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "harborlight_studio",
+        "front_man": "producer_desk",
+        "aliases": [
+          "harborlight_studio",
+          "producer_desk"
+        ],
+        "url": "harborlight_studio"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_cut_plan",
+      "get_release_terms",
+      "select_edition_draft",
+      "record_studio_acceptance"
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "Only These Seconds — Narrator Vault",
+  "description": "Browser-local oral-history consent vault with sample-accurate 48 kHz WAV/WebVTT multi-cut redaction, Agent Customs peer guarding, and reload-safe cross-origin write reconciliation (Open Agentic Web MVP Profile 0.3).",
+  "url": "https://only-these-seconds.web.app/",
+  "version": "1.0.0",
+  "protocolVersion": "0.3.0",
+  "provider": {
+    "organization": "Only These Seconds (Open Source Apache-2.0)",
+    "url": "https://github.com/YusufNik/only-these-seconds"
+  },
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false,
+    "stateTransitionHistory": true
+  },
+  "defaultInputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "get_vault_public_terms",
+      "name": "Inspect Public Oral-History Rights Vocabulary",
+      "description": "Returns supported purpose IDs, 48 kHz PCM redaction profile, and zero-PII export contract.",
+      "tags": [
+        "oral-history",
+        "consent",
+        "privacy",
+        "open-agentic-web"
+      ]
+    }
+  ],
+  "extensions": {
+    "openAgenticWeb": {
+      "profile": "0.3",
+      "manifestUrl": "./agent-manifest.json",
+      "networkName": "narrator_vault",
+      "frontMan": "narrator_concierge"
+    }
+  }
+}

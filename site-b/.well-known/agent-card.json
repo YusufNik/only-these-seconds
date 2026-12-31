@@ -1,0 +1,54 @@
+{
+  "name": "Harborlight Community Radio Studio",
+  "description": "Independent community radio producer desk publishing verifiable 48 kHz oral-history edit decision lists (EDLs), broadcast release terms, and idempotent narrator acceptance receipts (Open Agentic Web MVP Profile 0.3).",
+  "url": "https://yusufnik.github.io/only-these-seconds/",
+  "version": "1.0.0",
+  "protocolVersion": "0.3.0",
+  "provider": {
+    "organization": "Only These Seconds (Open Source Apache-2.0)",
+    "url": "https://github.com/YusufNik/only-these-seconds"
+  },
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false,
+    "stateTransitionHistory": true
+  },
+  "defaultInputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "get_cut_plan",
+      "name": "Inspect 48 kHz Edit Decision Lists",
+      "description": "Returns exact source-sample clip placements, revision numbers, and broadcast duration limits across documentary and trailer cuts.",
+      "tags": [
+        "oral-history",
+        "audio-edl",
+        "open-agentic-web"
+      ]
+    },
+    {
+      "id": "get_release_terms",
+      "name": "Inspect Broadcast Release Terms",
+      "description": "Returns licensed purposes, attribution requirements, expiry dates, and slot compliance rules.",
+      "tags": [
+        "consent",
+        "licensing",
+        "broadcast"
+      ]
+    }
+  ],
+  "extensions": {
+    "openAgenticWeb": {
+      "profile": "0.3",
+      "manifestUrl": "./agent-manifest.json",
+      "networkName": "harborlight_studio",
+      "frontMan": "producer_desk"
+    }
+  }
+}

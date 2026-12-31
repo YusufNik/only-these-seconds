@@ -1,0 +1,30 @@
+{
+  "payload": {
+    "schema": "agentguard-attestation/v1",
+    "issuer": "OnlyTheseSeconds-SelfAttestation",
+    "issuedAt": "2026-12-31T23:05:59.231Z",
+    "expiresAt": "2027-03-31T23:05:59.231Z",
+    "subject": {
+      "url": "https://yusufnik.github.io/only-these-seconds/",
+      "brand": "Harborlight Community Radio Studio",
+      "conformancePassed": true,
+      "directScore": 100,
+      "effectiveScore": 100,
+      "grade": "A+",
+      "manifestSha256": "36fb8328be8bae6a379852112f12c7f11d0c4148c6b62940589e458da90d73d5",
+      "owaspSummary": {}
+    }
+  },
+  "signature": "qXlGKzc5SkSwS9Brc8oW5v5OAncKAc49KZoNnaWSrjv2XLM8STTV5sy-p4JsB7R1rjcYyh38Glf9wY68yu2-eA",
+  "publicKeyJwk": {
+    "key_ops": [
+      "verify"
+    ],
+    "ext": true,
+    "kty": "EC",
+    "x": "I68J2q6KVtaOYbntrNPxUbne4MAOCw-ZuBpfqrPjTUE",
+    "y": "9FCygK_ARbi1lxWW_uvH_Z1lxbVW9uy51dNH_zwhtPs",
+    "crv": "P-256"
+  },
+  "keyId": "2e476ef1972a1a3b"
+}

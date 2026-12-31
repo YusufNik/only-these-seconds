@@ -1,0 +1,78 @@
+{
+  "interviewId": "mill-street-1998-master",
+  "title": "Mill Street Bakery \u2014 1998 Flood Oral History (Synthetic Demo Fixture)",
+  "voice": "en-GB-SoniaNeural",
+  "sampleRate": 48000,
+  "channels": 1,
+  "bitsPerSample": 16,
+  "totalSamples": 1346042,
+  "durationSec": 28.043,
+  "wavBytes": 2692368,
+  "cues": [
+    {
+      "id": "cue-1",
+      "code": "s1_flood_ovens",
+      "speaker": "Maren (Narrator)",
+      "sensitivity": "public",
+      "text": "In winter ninety-eight, the Mill Street bakery kept its ovens lit through the flood so neighbors had warm bread.",
+      "startSample": 0,
+      "endSample": 303728,
+      "startSec": 0.0,
+      "endSec": 6.328,
+      "durationSec": 6.328,
+      "privateNote": ""
+    },
+    {
+      "id": "cue-2",
+      "code": "s2_flour_chain",
+      "speaker": "Maren (Narrator)",
+      "sensitivity": "public",
+      "text": "Every morning at six, three students hauled flour sacks up the dry steps.",
+      "startSample": 312368,
+      "endSample": 543796,
+      "startSec": 6.508,
+      "endSec": 11.329,
+      "durationSec": 4.821,
+      "privateNote": ""
+    },
+    {
+      "id": "cue-3",
+      "code": "s3_tom_eviction",
+      "speaker": "Maren (Narrator)",
+      "sensitivity": "sensitive_third_party",
+      "text": "My brother-in-law Tom nearly lost his flat that March and quietly borrowed rent money from the parish fund.",
+      "startSample": 552436,
+      "endSample": 837139,
+      "startSec": 11.509,
+      "endSec": 17.44,
+      "durationSec": 5.931,
+      "privateNote": "Names brother-in-law Tom's private rent debt and parish hardship loan; narrator requests removal before broadcast."
+    },
+    {
+      "id": "cue-4",
+      "code": "s4_bridge_reopen",
+      "speaker": "Maren (Narrator)",
+      "sensitivity": "public",
+      "text": "When the river finally dropped in April, the footbridge reopened with bunting along the rail.",
+      "startSample": 845779,
+      "endSample": 1088312,
+      "startSec": 17.62,
+      "endSec": 22.673,
+      "durationSec": 5.053,
+      "privateNote": ""
+    },
+    {
+      "id": "cue-5",
+      "code": "s5_sourdough_toast",
+      "speaker": "Maren (Narrator)",
+      "sensitivity": "public",
+      "text": "We baked forty sourdough loaves that Sunday and handed every single one across the counter.",
+      "startSample": 1096952,
+      "endSample": 1346042,
+      "startSec": 22.853,
+      "endSec": 28.043,
+      "durationSec": 5.189,
+      "privateNote": ""
+    }
+  ]
+}

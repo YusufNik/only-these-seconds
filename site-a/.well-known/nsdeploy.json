@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "narrator_vault",
+      "front_man": "narrator_concierge",
+      "aliases": [
+        "narrator_vault",
+        "narrator_concierge"
+      ],
+      "url": "narrator_vault"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

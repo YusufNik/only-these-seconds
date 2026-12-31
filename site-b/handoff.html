@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harborlight Studio — Sealed Cut Acceptance &amp; Reconciliation</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%238c5200'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fbf8f3' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23fbf8f3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/handoff.js"></script>
+</head>
+<body>
+  <header class="origin-bar">
+    <div class="origin-bar-inner">
+      <div class="brand-lockup">
+        <span class="studio-badge">Origin B · Top-Level Window</span>
+        <p class="brand-title">Harborlight Studio · Sealed Handoff</p>
+      </div>
+      <span class="origin-pill" id="handoff-origin-pill">Verifying origin…</span>
+    </div>
+  </header>
+
+  <main class="handoff-shell">
+    <section class="panel" aria-labelledby="handoff-title">
+      <p class="eyebrow" id="handoff-eyebrow">Cross-Origin Owner Verification</p>
+      <h1 id="handoff-title">Waiting for authenticated handoff channel…</h1>
+      <p class="lead" id="handoff-subtitle">
+        This window accepts connections only from the configured Narrator Vault origin via an authenticated <code>MessageChannel</code>.
+        Zero audio or tokens are ever passed in the URL.
+      </p>
+
+      <div id="handoff-body"></div>
+
+      <div id="handoff-fault-box" class="fault-toggle-box" hidden>
+        <label for="inject-drop-reply">
+          <input type="checkbox" id="inject-drop-reply">
+          <span>
+            <strong>Simulate Lost Acknowledgement (Fault Injection):</strong>
+            Commit this edition durably ONCE into Harborlight Studio's first-party IndexedDB, then intentionally drop the reply back to the Narrator Vault so you can reload Site A and prove <strong>1 dispatch · 1 saved cut · 0 duplicate writes</strong>.
+          </span>
+        </label>
+      </div>
+
+      <div id="handoff-actions" class="action-bar" hidden>
+        <button type="button" class="btn" id="handoff-confirm-btn">Accept &amp; Save Verified Edition</button>
+        <button type="button" class="btn btn-secondary" id="handoff-decline-btn">Decline &amp; Request Recut</button>
+      </div>
+
+      <div id="handoff-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+    </section>
+  </main>
+</body>
+</html>

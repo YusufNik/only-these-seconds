@@ -1,0 +1,30 @@
+{
+  "payload": {
+    "schema": "agentguard-attestation/v1",
+    "issuer": "OnlyTheseSeconds-SelfAttestation",
+    "issuedAt": "2026-12-31T23:05:59.218Z",
+    "expiresAt": "2027-03-31T23:05:59.218Z",
+    "subject": {
+      "url": "https://only-these-seconds.web.app/",
+      "brand": "Only These Seconds — Narrator Vault",
+      "conformancePassed": true,
+      "directScore": 100,
+      "effectiveScore": 100,
+      "grade": "A+",
+      "manifestSha256": "43781d27f1bf11a0c8be12f6ba20f0218eeba5cfb8d4f9a2af5ad5e10078984f",
+      "owaspSummary": {}
+    }
+  },
+  "signature": "F85Ok6aMwMcx2Mj_vJQLTgDWdyJ6VyYS4mVOC9Eu0ABSdOJ60F5olrhKqBuauzIfYcw2sgPhaES2E4Jqh26olQ",
+  "publicKeyJwk": {
+    "key_ops": [
+      "verify"
+    ],
+    "ext": true,
+    "kty": "EC",
+    "x": "Rd2sRdmatHFDbNQv6SlVeSixTBR052LBD2VuJLUnPGQ",
+    "y": "_9_myhZKJpXTwhPFmFueK-e1yvHj1CKxx5xTZlsGka0",
+    "crv": "P-256"
+  },
+  "keyId": "47134cea925fe89b"
+}

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harborlight Community Radio Studio — Producer Cut Desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%238c5200'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fbf8f3' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23fbf8f3'/%3E%3C/svg%3E">
+  <meta name="description" content="Independent community radio producer origin publishing verifiable 48 kHz oral-history edit decision lists, broadcast release terms, and idempotent acceptance receipts.">
+  <link rel="agent-manifest" href="./agent-manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/studio-page.js"></script>
+  <script type="module" src="./site.js"></script>
+</head>
+<body>
+  <header class="origin-bar">
+    <div class="origin-bar-inner">
+      <div class="brand-lockup">
+        <span class="studio-badge">Origin B · Studio</span>
+        <p class="brand-title">Harborlight Community Radio</p>
+        <span class="origin-pill" id="studio-origin-pill">origin loading…</span>
+      </div>
+      <nav class="persona-switch" aria-label="Switch persona across origins">
+        <a id="switch-to-narrator" class="persona-btn" href="https://only-these-seconds.web.app/">Narrator Vault (Origin A)</a>
+        <span class="persona-btn active" aria-current="page">Producer Studio (Origin B)</span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <section class="hero-card" aria-labelledby="studio-hero-heading">
+      <div>
+        <p class="eyebrow">Independent Producer Origin · Open Agentic Web MVP 0.3</p>
+        <h1 id="studio-hero-heading">Season 4 Broadcast Cut Desk &amp; Idempotent Edition Ledger</h1>
+        <p class="lead">
+          Harborlight Studio publishes its exact <strong>48 kHz edit decision lists (EDLs)</strong> and broadcast slot rules
+          as read-only cross-origin bridge capabilities so narrators can audit every derivative clip placement before release.
+        </p>
+        <p class="lead">
+          When a narrator submits cleared WAV and WebVTT files through our top-level confirmation window, this origin
+          independently recomputes SHA-256 digests and commits <strong>at most once</strong> into first-party IndexedDB.
+        </p>
+      </div>
+      <aside class="boundary-box" aria-label="Cross-origin privacy boundary">
+        <h3>What this Studio origin NEVER sees</h3>
+        <ul>
+          <li>Raw unredacted 48 kHz master recording</li>
+          <li>Withdrawn sentences or muted-over audio tracks</li>
+          <li>Narrator legal identity handle or private embargo memo</li>
+          <li>Caller's BYOK API key or private browser <code>sly_data</code></li>
+        </ul>
+      </aside>
+    </section>
+
+    <section class="grid-two" aria-label="Edit decision lists and studio ledger">
+      <article class="panel" aria-labelledby="edl-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="edl-heading">Published 48 kHz Edit Decision Lists</h2>
+            <p class="lead" style="margin:0;font-size:0.86rem;">Shared via read-only bridge actions <code>get_cut_plan</code> &amp; <code>get_release_terms</code>.</p>
+          </div>
+          <span class="pill pill-amber" id="studio-rev-pill">Revision 4 · HL-TERMS-2026-v4</span>
+        </div>
+        <div id="edl-list"></div>
+      </article>
+
+      <article class="panel" aria-labelledby="ledger-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="ledger-heading">First-Party Studio Acceptance Ledger</h2>
+            <p class="lead" style="margin:0;font-size:0.86rem;">Stored strictly in Origin B's IndexedDB with ECDSA P-256 owner receipts.</p>
+          </div>
+          <button type="button" class="btn btn-secondary" id="refresh-ledger-btn">Refresh Ledger</button>
+        </div>
+
+        <div class="metric-grid" aria-label="Studio commit counters">
+          <div class="metric-tile">
+            <span class="metric-label">Owner Mutations</span>
+            <span class="metric-val" id="metric-mutations">0</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Accepted Editions</span>
+            <span class="metric-val" id="metric-editions">0</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Duplicate Writes</span>
+            <span class="metric-val" id="metric-duplicates">0</span>
+          </div>
+        </div>
+
+        <div id="accepted-editions-list">
+          <p class="status-banner">No cleared narrator packages committed yet. Withdraw a sentence on Origin A (Narrator Vault) and hand off the cleared cuts to see verified audio + ECDSA P-256 receipts appear here.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="panel" aria-labelledby="compliance-heading" style="margin-bottom:22px;">
+      <div class="panel-head">
+        <div>
+          <h2 id="compliance-heading">Studio Broadcast Compliance Sign-Off</h2>
+          <p class="lead" style="margin:0;font-size:0.86rem;">Same authoritative function used by the studio form and the <code>edition_compliance_specialist</code> agent.</p>
+        </div>
+        <span class="pill" id="studio-state-version">State v0</span>
+      </div>
+
+      <form id="compliance-form" novalidate>
+        <div class="grid-two" style="margin-bottom:0;">
+          <div class="field-row">
+            <label for="selected-cut-select">Edition Draft to Inspect</label>
+            <select id="selected-cut-select" name="cutId">
+              <option value="radio_feature">radio_feature — Mill Street 1998 Documentary (16–32s)</option>
+              <option value="promo_teaser">promo_teaser — Season 4 Promo Trailer (8.5–14s)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label for="producer-note-input">Producer Broadcast Sign-Off Note (Non-Sensitive)</label>
+            <input id="producer-note-input" name="producerNote" type="text" maxlength="240" placeholder="e.g., Slot timing verified for Sunday 19:00 broadcast">
+          </div>
+        </div>
+        <div class="action-bar">
+          <button type="button" class="btn btn-secondary" id="select-draft-btn">Check Selected Draft Slot</button>
+          <button type="submit" class="btn" id="record-compliance-btn">Record Studio Compliance Sign-Off</button>
+        </div>
+        <div id="compliance-feedback" class="status-banner" role="status" aria-live="polite">Ready. Select an edition draft or ask the Studio Assistant below.</div>
+      </form>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Harborlight Community Radio Studio</h2>
+      <p>Inspect 48 kHz clip placements, broadcast slot constraints, release terms, or record studio compliance sign-off using our 2-agent Neuro SAN network (<code>producer_desk</code> + <code>edition_compliance_specialist</code>).</p>
+      <p class="assistant-note">Your messages and this studio page's public data go directly to the LLM provider you choose in AI model settings below (Otari, OpenRouter, or BYOK). Irreversible compliance sign-offs always require your browser confirmation.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the studio desk directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="studio-footer">
+    <span>Harborlight Community Radio Studio · Synthetic Demo Origin B · Apache-2.0</span>
+    <span>Protected by self-hosted Agent Customs · Zero third-party analytics · <code>/.well-known/agent-card.json</code></span>
+  </footer>
+</body>
+</html>

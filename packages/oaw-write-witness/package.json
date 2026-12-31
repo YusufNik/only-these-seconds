@@ -1,0 +1,15 @@
+{
+  "name": "oaw-write-witness",
+  "license": "Apache-2.0",
+  "version": "1.0.0",
+  "description": "Review, record and reconcile browser writes with signed owner receipts.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "exports": {
+    ".": "./oaw-write-witness.mjs",
+    "./owner": "./owner-adapter.mjs",
+    "./drawer": "./oaw-write-witness-drawer.js",
+    "./oaw-write-witness.css": "./oaw-write-witness.css"
+  },
+  "files": ["*.mjs", "*.js", "*.css", "examples/"]
+}
