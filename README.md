@@ -6,27 +6,63 @@
 
 Built for the **Cognizant Open Agentic Web Challenge** (MVP Profile 0.3, Apache-2.0, £0.00 hosting, £0.00 publisher inference).
 
+### Live Two-Origin Deployment (Independent HTTPS Hosts)
+
+| Role | Origin & Hosting | Live URL | Network & Discovery |
+|---|---|---|---|
+| **Origin A — Narrator Vault** | Firebase Hosting (`web.app`, £0.00 Spark tier) | **https://only-these-seconds.web.app/** | [`agent-manifest.json`](https://only-these-seconds.web.app/agent-manifest.json) · [`narrator_vault.network.json`](https://only-these-seconds.web.app/narrator_vault.network.json) · [`agent-card.json`](https://only-these-seconds.web.app/.well-known/agent-card.json) |
+| **Origin B — Harborlight Studio** | GitHub Pages (`github.io`, £0.00) | **https://yusufnik.github.io/only-these-seconds/** | [`agent-manifest.json`](https://yusufnik.github.io/only-these-seconds/agent-manifest.json) · [`harborlight_studio.network.json`](https://yusufnik.github.io/only-these-seconds/harborlight_studio.network.json) · [`agent-card.json`](https://yusufnik.github.io/only-these-seconds/.well-known/agent-card.json) |
+| **Reusable Community Package** | Zero-dependency ES module + Web Component | [`packages/oaw-write-witness/`](packages/oaw-write-witness/README.md) | 31/31 unit tests (Node 22 & 24) · 11/11 live Spec §6 & Lost-Reply Fault Deck · Trusted Types & AgentGuard clean |
+
+---
+
+## Verified Live Audit Scoreboard
+
+Every check below was executed against the live public HTTPS URLs (`https://only-these-seconds.web.app/` ↔ `https://yusufnik.github.io/only-these-seconds/`):
+
+| Gate | Origin A (`only-these-seconds.web.app`) | Origin B (`yusufnik.github.io/only-these-seconds`) |
+|---|---|---|
+| **Cognizant Official Stage 1 (`conformance/check_site.mjs`, Chrome 159)** | **PASS** (27/27 PASS, 0 FAIL, 0 WARN) | **PASS** (27/27 PASS, 0 FAIL, 0 WARN) |
+| **Cross-Origin Federation (`check_partner.mjs`)** | **OK** (`only_these_seconds_harborlight_studio`) | **OK** (read-only bridge with exact `callerOrigins`) |
+| **Live Mozilla Otari + `alibaba/qwen3.8-flash` + CRUSE** | **Verified Live** (PKCE OAuth → `<140 char` partner consent → Agent Customs Lock 2 → CRUSE repair card → deterministic SHA-256 rebuild) | **Verified Live** (answered cross-origin `get_cut_plan` Rev 4 live from Origin B) |
+| **Agent Customs `--strict`** | **CLEARED** (16/16 checks) | **CLEARED** (15/15 checks) |
+| **AgentGuard (`--depth 1 --policy strict --min-score 95 --redteam`)** | **100 (A+) Direct · 100 (A+) Effective · 6/6 (100%) Red-Team · ALLOW** | **100 (A+) Direct · 100 (A+) Effective · 6/6 (100%) Red-Team · ALLOW** |
+| **Node.js 22 & 24 Automated Suite** | **39/39 PASS** (31 `oaw-write-witness` + 4 Site A + 4 Site B) | — |
+| **Live Two-Origin HTTPS Chrome E2E** | **10/10 PASS** · `0` console errors · `0` failed requests · `0 px` mobile overflow at 390px | **Verified** (`1` mutation · `1` edition · `0` duplicates · 2 playable cleared WAVs) |
+
 ---
 
 ## What It Proves in 60 Seconds
 
-1. **Audible Sample-Exact Multi-Cut Redaction (Browser-Local):**
-   A narrator holds an original 48 kHz mono 16-bit PCM oral-history interview (`mill-street-interview.wav`, 28.04 s, 1,346,042 samples, synthetic spoken fixture owned by the entrant) strictly inside **Origin A (Narrator Vault)**.
-   When the narrator withdraws one sensitive sentence (`cue-3`, 11.51–17.44 s, `284,703` samples), deterministic JavaScript PCM code excises those exact source samples across **both** of **Origin B's (Harborlight Community Radio Studio)** derivative edits:
+1. **Audible Sample-Exact Multi-Cut Redaction (Strictly Browser-Local):**
+   A narrator holds a 48 kHz mono 16-bit PCM oral-history interview (`mill-street-interview.wav`, 28.04 s, 1,346,042 samples, synthetic spoken fixture owned by the entrant) strictly inside **Origin A (Narrator Vault)**.
+   When the narrator withdraws one sensitive sentence (`cue-3`, 11.51–17.44 s, `284,703` samples), deterministic PCM code excises those exact source samples across **both** of **Origin B's (Harborlight Community Radio Studio)** derivative edits:
    - **Documentary Radio Feature:** `28.04 s → 22.11 s` (`284,703` samples removed, `0` surviving forbidden samples)
    - **Season 4 Promo Trailer** *(the cut the producer forgot still reused that clip!)*: `11.12 s → 5.19 s` (`284,703` samples removed, `0` surviving forbidden samples)
    - **Total:** **`569,406` forbidden samples (`11.86 s`) physically excised from exported WAV bytes**, **`0` RIFF/LIST metadata chunks** (`NR-4412-PRIVATE` stripped completely), and **remapped WebVTT captions** with zero residual text.
 2. **Adaptive Repair Studio & CRUSE Proposals:**
-   Excising `cue-3` drops the Promo Trailer below Harborlight Studio's `8.50 s` broadcast slot minimum (`3.31 s` shortfall). The UI dynamically morphs into an **Adaptive Repair Studio** (and the Neuro SAN front agent proposes CRUSE choice cards) offering three verified repairs: replace hook with approved `cue-1` (`11.52 s`), replace hook with approved `cue-4` (`10.24 s`), or hold the trailer and release the documentary only.
-3. **Real Two-Origin Multi-Agent Federation + Agent Customs:**
-   - **Origin A (`site-a/` — Narrator Vault):** 2-agent Neuro SAN network (`narrator_concierge` + `rights_conflict_specialist` isolating irreversible sealing) + self-hosted **Agent Customs** (`installCustomsGuard(..., { strict: true })` + `guard.openPartner()` for zero-key cross-origin bridge reads). Raw master WAV, archive handle `NR-4412-PRIVATE`, and private embargo rationale stay strictly on-device (`allow.to_downstream.sly_data: []`).
-   - **Origin B (`site-b/` — Harborlight Community Radio Studio):** 2-agent Neuro SAN leaf network (`producer_desk` + `edition_compliance_specialist`), strictly read-only action bridge (`get_cut_plan`, `get_release_terms` with exact `callerOrigins` → **AgentGuard 100/A+ strict**), and a dedicated top-level **Sealed Handoff & Reconciliation Window** (`handoff.html` over authenticated `MessageChannel`).
-4. **Reusable Community Package — `packages/oaw-write-witness/`:**
-   A standalone, zero-dependency ES module + `<oaw-write-witness>` custom element solving **MVP Spec §3.1, §5, and §6**:
+   Excising `cue-3` drops the Promo Trailer below Harborlight Studio's `8.50 s` broadcast slot minimum (`3.31 s` shortfall). The UI dynamically morphs into an **Adaptive Repair Studio** (and the Neuro SAN front agent emits CRUSE v1 choice cards) offering three verified repairs: replace hook with approved `cue-1` (`11.52 s`), replace hook with approved `cue-4` (`10.24 s`), or hold the trailer and release the documentary only.
+3. **Real Two-Origin Multi-Agent Federation + Self-Hosted Agent Customs:**
+   - **Origin A (`site-a/`):** 2-agent Neuro SAN network (`narrator_concierge` + `rights_conflict_specialist` isolating irreversible sealing) + self-hosted **Agent Customs** (`installCustomsGuard(..., { strict: true, locks: true })` + `guard.openPartner()` for zero-key cross-origin bridge reads). Raw master WAV, archive handle `NR-4412-PRIVATE`, and private embargo rationale stay strictly on-device (`allow.to_downstream.sly_data: []`).
+   - **Origin B (`site-b/`):** 2-agent Neuro SAN leaf network (`producer_desk` + `edition_compliance_specialist`), strictly read-only action bridge (`get_cut_plan`, `get_release_terms` with literal exact `callerOrigins`), and a dedicated top-level **Sealed Handoff & Reconciliation Window** (`handoff.html` over authenticated `MessageChannel`).
+4. **Reusable Community Package — [`packages/oaw-write-witness/`](packages/oaw-write-witness/README.md):**
+   A standalone, zero-dependency ES module + `<oaw-write-witness>` Web Component solving **MVP Spec §3.1, §5, and §6**:
    - Conflict-scoped IndexedDB write locks surviving page reloads and competing tabs (`prepared → reviewed → dispatching → committed | refused | unknown`).
    - Deliberate **"Simulate Lost Acknowledgement"** toggle on Origin B commits durably ONCE into Origin B's first-party IndexedDB (signed with an origin-local ECDSA P-256 key), then drops the reply back to Origin A.
    - Reloading Origin A (`F5`) keeps **Send locked** (`UNKNOWN`), refuses blind retries, and provides read-only **Check Studio Status (Reconcile)** — resolving to **`1 dispatch · 1 saved edition · 0 duplicate writes`** with a domain-separated SHA-256 hash chain + 1-byte tamper verifier.
    - Includes a second minimal adopter (`examples/clean-adopter/room-reservation.mjs`) and a deliberately unsafe **Broken Control** (`examples/broken-control/unsafe-adopter.mjs`) that double-writes and visibly FAILS the witness audit.
+
+---
+
+## Visual Walkthrough
+
+| Narrator Vault (Origin A) — Sample-Exact Cut & Adaptive Repair | Sealed Top-Level Studio Handoff (Origin B) |
+|---|---|
+| ![Origin A Adaptive Repair](docs/screenshots/02_site_a_repair_morphed.png) | ![Origin B Sealed Handoff](docs/screenshots/03_site_b_handoff_confirm.png) |
+
+| Write Witness 11/11 Fault Deck & 12-Case Benchmark | Harborlight Studio First-Party Acceptance Ledger (Origin B) |
+|---|---|
+| ![Write Witness Fault Deck and Benchmark](docs/screenshots/07_site_a_fault_deck_and_bench.png) | ![Origin B Acceptance Ledger](docs/screenshots/06_site_b_accepted_ledger.png) |
 
 ---
 
@@ -37,9 +73,10 @@ only-these-seconds/
 ├── packages/oaw-write-witness/   # Standalone zero-dependency community package (31 unit tests)
 │   ├── oaw-write-witness.mjs     # Canonical JSON, SHA-256 proof chain, IndexedDB conflict locks, fault deck
 │   ├── owner-adapter.mjs         # First-party ECDSA P-256 idempotent ledger + lost-reply fault hook
-│   ├── oaw-write-witness-drawer.js / .css   # Accessible <oaw-write-witness> Web Component
+│   ├── storage.mjs               # Atomic IndexedDB + shared memory test storage backend
+│   ├── oaw-write-witness-drawer.js / .css   # Accessible Shadow DOM <oaw-write-witness> Web Component
 │   └── examples/{clean-adopter,broken-control}/
-├── site-a/                       # Origin A — Narrator Vault (Cloudflare Pages / 127.0.0.1:8080)
+├── site-a/                       # Origin A — Narrator Vault (https://only-these-seconds.web.app)
 │   ├── narrator_vault.hocon      # 2-agent Neuro SAN network + CRUSE + link_labels
 │   ├── js/{pcm-redactor,benchmark-suite,interview-data,vault-page,handoff-client,config}.js
 │   ├── media/mill-street-interview.wav  # Original 48 kHz mono 16-bit PCM synthetic spoken fixture
@@ -47,16 +84,20 @@ only-these-seconds/
 │   ├── customs/                  # Self-hosted Agent Customs v1.5.4 (zero third-party CDN scripts)
 │   ├── runtime/                  # Unmodified official cognizant-ai-labs/agentic-web runtime
 │   └── .well-known/{agent-card.json,agentguard-attestation.json,nsdeploy*.json}
-├── site-b/                       # Origin B — Harborlight Studio (GitHub Pages / localhost:8081)
+├── site-b/                       # Origin B — Harborlight Studio (https://yusufnik.github.io/only-these-seconds)
 │   ├── harborlight_studio.hocon  # 2-agent Neuro SAN leaf network
 │   ├── handoff.html & js/handoff.js  # Top-level MessageChannel owner acceptance & status lookup
 │   ├── bridge/bridge-actions.js  # Read-only get_cut_plan & get_release_terms (exact callerOrigins)
 │   └── .well-known/{agent-card.json,agentguard-attestation.json,nsdeploy*.json}
+├── firebase.json                 # Exact CORS/CSP/security headers for Origin A Firebase Hosting
+├── .github/workflows/deploy-studio-pages.yml  # Automated Origin B deployment to GitHub Pages
+├── docs/                         # Devpost kit, ecosystem registration payloads, clean screenshots
 └── scripts/
     ├── generate-fixture-audio.py # Reproducible 48 kHz PCM fixture synthesis script
     ├── build-all.mjs             # Compiles HOCONs for --env local|prod, syncs witness, signs attestations
-    ├── verify-all.mjs            # Runs build --check, Node tests, Agent Customs strict, AgentGuard A+
-    └── run-stage1-wsl.sh         # Runs official conformance/check_site.mjs (Chrome 159) locally or live
+    ├── verify-all.mjs            # Runs build --check, 39 Node tests, Agent Customs strict, AgentGuard A+
+    ├── deploy-firebase-hosting.mjs # Zero-dependency Firebase Hosting REST API deployer for site-a
+    └── run-stage1-wsl.sh         # Runs official conformance/check_site.mjs locally or on live HTTPS URLs
 ```
 
 ---
@@ -66,18 +107,16 @@ only-these-seconds/
 Requires **Node.js 22+** and Chrome/Chromium (with `cognizant-ai-labs/agentic-web` cloned alongside as `../agentic-web`).
 
 ```bash
-# 1. Build both sites for local two-origin testing (127.0.0.1:8080 <-> localhost:8081)
-node scripts/build-all.mjs --env local
-
-# 2. Run all verification gates (build --check, 39 Node tests, Agent Customs strict, AgentGuard A+)
+# 1. Verify production build (0 errors, 0 warnings, 39/39 tests, Agent Customs strict, AgentGuard 100/A+)
 node scripts/verify-all.mjs
 
-# 3. Serve both origins on distinct loopback hostnames (prevents loopback key-cookie crossover)
+# 2. Verify live HTTPS origins with official Stage 1 check_site.mjs + check_partner.mjs
+bash scripts/run-stage1-wsl.sh live https://only-these-seconds.web.app https://yusufnik.github.io/only-these-seconds
+
+# 3. Or run locally on two distinct loopback origins (127.0.0.1:8080 <-> localhost:8081)
+node scripts/build-all.mjs --env local
 node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs site-a --port 8080 --open-as 127.0.0.1
 node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs site-b --port 8081 --open-as localhost
-
-# 4. Run official Stage 1 conformance check + cross-origin partner checks
-bash scripts/run-stage1-wsl.sh local
 ```
 
 ### Benchmark Evaluation (12 Held-Out Edit Cases)
@@ -95,7 +134,7 @@ Running `runHeldOutBenchmark()` (`site-a/js/benchmark-suite.js`) compares a naï
 
 ## Linked Sites & Privacy Disclosure
 
-- **Partner Network URL (Site A → Site B):** `harborlight_studio` on Origin B.
+- **Partner Network URL (Site A → Site B):** `https://yusufnik.github.io/only-these-seconds/harborlight_studio` (`only_these_seconds_harborlight_studio`).
 - **Consent Card:** Before any cross-origin request (either in chat via the runtime consent card or in zero-key mode via `guard.openPartner()`), the visitor sees the exact destination origin, network URL, and request summary. Declining sends zero bytes.
 - **Inference & BYOK:** Both sites run 100% statically with zero publisher-funded inference (`mock: false`, default router `https://api.otari.ai/api/v1` with `alibaba/qwen3.8-flash`, supporting **Connect with Otari (US/EU)**, **Connect with OpenRouter**, and BYOK). When using a visitor key in chat, ordinary chat messages and non-private tool results are sent only to the visitor's chosen LLM router — never to the peer site. After testing locally on loopback hosts, delete the saved setup under **Advanced settings** and close the tab.
 - **Honest Limits:** Pre-release editorial redaction controls what crosses to Origin B during handoff; once cleared bytes are lawfully delivered, a later withdrawal blocks future exports and requests replacement rather than erasing external third-party copies. Production institutional identity and cross-device durability would require a server-backed owner store and CA-verified signing keys.
