@@ -1,6 +1,7 @@
 # Devpost Submission Kit — Only These Seconds (V4)
 
 **Project Name:** Only These Seconds  
+**Demo Video (Public 1080p60, 80.93s):** https://youtu.be/Etsjn_bEENo  
 **Tagline (<= 200 chars):** Underline the words that must stay together, and every participating editor gets the whole quote — or none of it. Runs across 3 origins + live Cutline interop + reload-safe write recovery.
 
 **Try It Out Links:**
