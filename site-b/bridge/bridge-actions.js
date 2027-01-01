@@ -6,7 +6,7 @@
 //   - Zero cross-origin write actions are exposed on the bridge (AgentGuard BRIDGE-01..05 clean).
 //   - All cross-origin edition commits occur in Site B's dedicated top-level handoff.html window.
 
-import { getCutPlanSnapshot, getReleaseTermsSnapshot } from "../js/studio-data.js";
+import { getCutPlanSnapshot, getReleaseTermsSnapshot } from "../js/studio-catalog.js";
 
 class StudioBridgeActions {
   static registerActions(actions) {

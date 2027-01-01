@@ -15,7 +15,8 @@
           "source": "/{agent-manifest.json,narrator_vault.network.json,links.json,agent-mcp.json}",
           "headers": [
             { "key": "Access-Control-Allow-Origin", "value": "*" },
-            { "key": "Cache-Control", "value": "public, max-age=60" }
+            { "key": "Cache-Control", "value": "public, max-age=60" },
+            { "key": "Content-Security-Policy", "value": "default-src 'none'" }
           ]
         },
         {
@@ -66,7 +67,8 @@
           "source": "/{agent-manifest.json,northquay_syndicate.network.json,links.json,agent-mcp.json}",
           "headers": [
             { "key": "Access-Control-Allow-Origin", "value": "*" },
-            { "key": "Cache-Control", "value": "public, max-age=60" }
+            { "key": "Cache-Control", "value": "public, max-age=60" },
+            { "key": "Content-Security-Policy", "value": "default-src 'none'" }
           ]
         },
         {

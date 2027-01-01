@@ -3,7 +3,7 @@
 // Exposes only public reads, to one exact caller origin. Saving an edition happens
 // in the top-level handoff.html window, never here.
 
-import { getSyndicatePlanSnapshot, getSyndicateTermsSnapshot } from "../js/syndicate-data.js";
+import { getSyndicatePlanSnapshot, getSyndicateTermsSnapshot } from "../js/syndicate-catalog.js";
 
 class SyndicateBridgeActions {
   static registerActions(actions) {
