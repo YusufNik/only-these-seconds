@@ -41,11 +41,11 @@ Works on any WAV/MP3 locally (0 uploads) · 3rd origin enforces conflicting
 rules.
 
 10
-00:01:16,666 --> 00:01:25,846
+00:01:16,666 --> 00:01:26,096
 Drop-in OAW Write Witness (ES module · CLI · GitHub Action) stops double
 writes.
 
 11
-00:01:26,499 --> 00:01:33,897
+00:01:26,749 --> 00:01:34,147
 Only These Seconds + OAW Write Witness · Apache-2.0 · Your voice. Your
 boundary.

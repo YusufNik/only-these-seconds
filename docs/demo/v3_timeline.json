@@ -1,0 +1,60 @@
+{
+  "total_duration_sec": 95.399,
+  "maren_windows": [
+    {
+      "start": 0.35,
+      "end": 6.293
+    },
+    {
+      "start": 29.483,
+      "end": 35.926
+    }
+  ],
+  "voice_cues": [
+    {
+      "start": 6.643,
+      "end": 10.85,
+      "caption": "She said yes to the interview \u2014 never to that sentence in a trailer."
+    },
+    {
+      "start": 11.3,
+      "end": 22.638,
+      "caption": "Her tape stays local. After consent, pulling Sentence 3 cuts both edits at once."
+    },
+    {
+      "start": 23.083,
+      "end": 29.14,
+      "caption": "Adaptive Repair restores the trailer to 11.04 s. Listen to the rebuilt audio."
+    },
+    {
+      "start": 36.276,
+      "end": 41.222,
+      "caption": "Not muted \u2014 physically removed from the WAV bytes, with 0 hidden tags."
+    },
+    {
+      "start": 41.616,
+      "end": 51.452,
+      "caption": "Only cleared audio crosses origins. Crash test: save once, then drop the reply."
+    },
+    {
+      "start": 52.033,
+      "end": 61.406,
+      "caption": "After F5 reload, Send stays locked. Signed receipt verified: 1 save \u00b7 0 duplicates."
+    },
+    {
+      "start": 62.516,
+      "end": 76.078,
+      "caption": "Works on any WAV/MP3 locally (0 uploads) \u00b7 3rd origin enforces conflicting rules."
+    },
+    {
+      "start": 76.666,
+      "end": 86.096,
+      "caption": "Drop-in OAW Write Witness (ES module \u00b7 CLI \u00b7 GitHub Action) stops double writes."
+    },
+    {
+      "start": 86.749,
+      "end": 94.147,
+      "caption": "Only These Seconds + OAW Write Witness \u00b7 Apache-2.0 \u00b7 Your voice. Your boundary."
+    }
+  ]
+}
