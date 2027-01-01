@@ -23,8 +23,8 @@
 html { scroll-padding-top: 92px; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  .btn, .tour-step-btn, .tour-button, .repair-card, .preview, .starters button { transition: background .16s, border-color .16s, box-shadow .16s, transform .16s; }
-  :is(.btn, .tour-step-btn, .tour-button, .repair-card, .preview, .starters button):hover:not(:disabled) { transform: translateY(-2px); }
+  .btn, .tour-step-btn, .repair-card, .preview, .starters button { transition: background .16s, border-color .16s, box-shadow .16s, transform .16s; }
+  :is(.btn, .tour-step-btn, .repair-card, .preview, .starters button):hover:not(:disabled) { transform: translateY(-2px); }
 }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, dl, dd, blockquote, ul { margin: 0; }
@@ -52,7 +52,7 @@ audio { height: 42px; }
 .panel-head { margin-bottom: 24px; gap: 18px; }
 .panel-head > div:first-child { flex: 1 1 36rem; }
 .action-row, .action-bar { gap: 10px; }
-.btn, .assistant-review button, .tour-button, .starters button {
+.btn, .assistant-review button, .starters button {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   border-radius: 99px; background: var(--accent); color: #fff; border: 1px solid transparent;
   font: 650 .9rem/1.25 var(--sans); min-height: 45px; padding: 11px 20px; text-decoration: none; text-align: center;
@@ -88,11 +88,10 @@ audio { height: 42px; }
 .origin-bar nav { display: flex; gap: clamp(16px, 2vw, 34px); margin-inline: auto; }
 .origin-bar nav a, .persona-btn { color: #dfe7e8; font-size: .855rem; font-weight: 550; padding-block: 8px; }
 .origin-bar nav a:hover, .persona-btn:hover, footer a:hover { color: var(--light); text-decoration: underline; }
-.persona-btn span { color: #acbbbf; }
-.tour-button, .hero .btn:not(.ghost) { color: var(--night); background: var(--light); }
-.tour-button { min-height: 37px; padding: 8px 16px; box-shadow: 0 0 22px color-mix(in srgb, var(--light) 19%, transparent); font-size: .845rem; }
-.tour-button:hover, .hero .btn:not(.ghost):hover { background: color-mix(in srgb, var(--light) 82%, white); }
-.tour-button span, .ghost span { font-size: .8em; }
+.film-link { background: none; color: var(--accent); border: 0; padding: 6px 0; text-decoration: underline; text-underline-offset: .25em; }
+.hero .btn:not(.ghost) { color: var(--night); background: var(--light); }
+.hero .btn:not(.ghost):hover { background: color-mix(in srgb, var(--light) 82%, white); }
+.ghost span { font-size: .8em; }
 
 /* A quiet grid under the story and the listening panel */
 .hero {
@@ -168,14 +167,13 @@ details summary:hover { color: var(--accent); }
 #agent-app .ns-msg { overflow-wrap: anywhere; }
 #agent-app .ns-consent-actions button { white-space: nowrap; }
 @media (max-width: 1160px) {
-  .persona-btn span { display: none; }
+  .persona-btn { margin-left: auto; }
   .origin-bar-inner { gap: 16px; }
   .origin-bar nav { gap: 18px; }
 }
 @media (max-width: 1040px) {
   .origin-bar-inner { flex-wrap: wrap; padding-top: 10px; gap: 4px 16px; }
   .origin-bar nav { order: 5; width: 100%; justify-content: center; gap: 5vw; }
-  .tour-button { margin-left: auto; }
   html { scroll-padding-top: 110px; }
 }
 @media (max-width: 900px) {
@@ -188,7 +186,6 @@ details summary:hover { color: var(--accent); }
   .brand { font-size: 1.1rem; gap: 6px; }
   .brand svg { width: 26px; height: 26px; }
   .origin-pill { display: none; }
-  .tour-button { font-size: .77rem; padding: 8px 12px; gap: 6px; }
   .origin-bar nav { justify-content: space-between; gap: 4px; }
   .origin-bar nav a { font-size: clamp(.69rem, 3vw, .81rem); }
   .persona-btn { font-size: .75rem; }
@@ -202,9 +199,7 @@ details summary:hover { color: var(--accent); }
 @media (max-width: 445px) {
   .origin-bar-inner { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 9px 0 2px; }
   .origin-bar nav { grid-column: 1 / -1; }
-  .persona-btn { grid-area: 2 / 1; padding: 4px 0 0 32px; color: #bccdce; }
-  .persona-btn span { display: inline; }
-  .tour-button { grid-area: 1 / 2 / 3; }
+  .persona-btn { grid-area: 1 / 2; padding: 6px 0; }
   html { scroll-padding-top: 118px; }
 }
 @media (max-width: 380px) {

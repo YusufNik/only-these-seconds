@@ -14,7 +14,7 @@ class VaultBridgeActions {
       description: "Read Only These Seconds' public oral-history rights vocabulary: supported purpose IDs, 48 kHz mono 16-bit PCM redaction invariants, metadata stripping rule, and sealed handoff protocol version. Contains zero private narrator data.",
       effect: "read",
       availability: "bridge",
-      callerOrigins: ["https://yusufnik.github.io"],
+      callerOrigins: ["https://yusufnik.github.io", "https://northquay-podcast.firebaseapp.com"],
       inputSchema: {
         type: "object",
         properties: {},

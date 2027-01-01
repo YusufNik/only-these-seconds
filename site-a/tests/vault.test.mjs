@@ -11,6 +11,8 @@ import { parsePcm16MonoWav, redactAllCuts, SAMPLE_RATE } from "../js/pcm-redacto
 import { runHeldOutBenchmark } from "../js/benchmark-suite.js";
 import { INTERVIEW_FIXTURE } from "../js/interview-data.js";
 import { VaultPage } from "../js/vault-page.js";
+import { recordingCues, recordingPlans } from "../js/byo-audio.js";
+import { registerActions } from "../site-actions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_A = path.resolve(__dirname, "..");
@@ -85,6 +87,11 @@ test("VaultPage enforces expectedVersion, duration compliance, repair choices, a
   await page.ensureMasterLoaded();
 
   const initial = page.getState();
+  assert.doesNotMatch(JSON.stringify(page.getState()), /Tom|parish fund|rent money|NR-4412/);
+  const sensitive = initial.cues.find(c => c.id === "cue-3");
+  assert.equal(sensitive.text, "[Kept private in browser — not sent to AI]");
+  assert.equal(sensitive.textRedacted, true);
+  assert.deepEqual(sensitive.reusedInCuts, ["radio_feature", "promo_teaser"]);
   assert.equal(initial.ok, true);
   assert.equal(initial.version, 0);
   assert.equal(JSON.stringify(initial).includes("NR-4412"), false, "Private archive handle must never appear in agent tool state");
@@ -101,6 +108,7 @@ test("VaultPage enforces expectedVersion, duration compliance, repair choices, a
   const w = await page.setSentenceWithdrawal({ cueId: "cue-3", withdrawn: true, purposes: ["radio_documentary", "promo_teaser"] });
   assert.equal(w.ok, true);
   assert.equal(w.repairNeeded, true);
+  assert.doesNotMatch(JSON.stringify([preview, w, page.getState()]), /Tom|parish fund|rent money|NR-4412/);
   assert.equal(page.version, 1);
 
   const refusedShort = await page.prepareReleasePackage({ expectedVersion: 1, releaseScope: "all_compliant_cuts" });
@@ -121,6 +129,62 @@ test("VaultPage enforces expectedVersion, duration compliance, repair choices, a
   assert.equal(sealed.ok, true);
   assert.equal(sealed.cutCount, 2);
   assert.equal(sealed.survivingForbiddenSamples, 0);
+});
+
+test("private public sentences are also masked in preview, withdrawal and state until restored", async () => {
+  const page = new VaultPage();
+  const args = { cueId: "cue-1", purposes: ["radio_documentary"] };
+  const preview = await page.previewWithdrawal(args);
+  assert.equal(preview.cue.textRedacted, true);
+  assert.equal(page.getState().cues[0].textRedacted, false);
+  const applied = await page.setSentenceWithdrawal({ ...args, withdrawn: true });
+  assert.doesNotMatch(JSON.stringify([preview, applied, page.getState()]), /winter ninety-eight/i);
+  assert.equal(page.getState().cues[0].textRedacted, true);
+  await page.setSentenceWithdrawal({ ...args, withdrawn: false });
+  assert.equal(page.getState().cues[0].text, INTERVIEW_FIXTURE.cues[0].text);
+});
+
+test("registered vault read masks sensitive words and exposes only cue metadata", async () => {
+  const actions = new Map();
+  registerActions({ register: action => actions.set(action.name, action) });
+  const state = await actions.get("get_vault_state").execute();
+  assert.doesNotMatch(JSON.stringify(state), /Tom|parish fund|rent money|NR-4412/);
+  assert.deepEqual(Object.keys(state.cues[2]).sort(), [
+    "durationSec", "endSec", "id", "reusedInCuts", "sensitivity", "startSec", "text", "textRedacted", "withdrawnPurposes",
+  ]);
+});
+
+test("local VTT and SRT timings, identifiers and multi-line captions use exact sample coordinates", () => {
+  const cues = recordingCues(48000, "\uFEFFWEBVTT\n\nNOTE Header\n\nvoice\n00:00.015 --> 00:00.500 align:start\nFirst\nline");
+  assert.equal(cues[0].startSample, 720);
+  assert.equal(cues[0].endSample, 24000);
+  assert.equal(cues[0].text, "First\nline");
+  const srt = recordingCues(48000, "1\r\n00:00:00,015 --> 00:00:00,500\r\nFirst\r\nline");
+  assert.deepEqual(cues, srt);
+  assert.throws(() => recordingCues(48000, "WEBVTT\n\n00:01.000 --> 00:02.000\nOutside"), /outside/);
+  assert.throws(() => recordingCues(48000, "not a transcript"));
+  const segments = recordingCues(48007);
+  assert.equal(segments.length, 5);
+  assert.equal(segments.at(-1).endSample, 48007);
+  assert.equal(segments.reduce((n, s) => n + s.endSample - s.startSample, 0), 48007);
+});
+
+test("overlapping local withdrawals excise the same union from both WAVs and drop partial captions", async () => {
+  const sampleCount = 48000;
+  const cues = recordingCues(sampleCount);
+  const withdrawals = [{ startSample: 100, endSample: 13000 }, { startSample: 8000, endSample: 18000 }];
+  const result = await redactAllCuts({
+    masterWav: { sampleRate: SAMPLE_RATE, sampleCount, samples: new Int16Array(sampleCount) },
+    masterCues: cues, cutPlans: recordingPlans(sampleCount, cues, withdrawals), withdrawnIntervals: withdrawals,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.cuts.length, 2);
+  for (const cut of result.cuts) {
+    assert.equal(cut.excisedSamples, 17900);
+    assert.equal(cut.survivingForbiddenSamples, 0);
+    assert.equal(parsePcm16MonoWav(cut.wavBytes).sampleCount, cut.originalSamples - 17900);
+    assert.doesNotMatch(cut.vttText, /Segment [12]/);
+  }
 });
 
 test("Site A manifest, network JSON, and read-only bridge contract stay in strict parity", () => {

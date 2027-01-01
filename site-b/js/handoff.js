@@ -10,11 +10,11 @@
 
 import { STUDIO_CONFIG } from "./config.js";
 import { STUDIO_CATALOG } from "./studio-data.js";
+import { auditEditions, playableWav } from "./edition-audit.js";
 import { createOwnerLedger, LostAcknowledgementError } from "../witness/owner-adapter.mjs";
 import { domainHash } from "../witness/oaw-write-witness.mjs";
 
 const HANDOFF_PROTOCOL = "ots-handoff/v1";
-const MEDIA_DB_NAME = "ots-studio-media/v1";
 
 async function sha256HexBytes(data) {
   const bytes = typeof data === "string"
@@ -22,26 +22,6 @@ async function sha256HexBytes(data) {
     : (data instanceof Uint8Array ? data : new Uint8Array(data));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function saveMediaRecord(record) {
-  const db = await new Promise((resolve, reject) => {
-    const req = indexedDB.open(MEDIA_DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains("editions")) {
-        req.result.createObjectStore("editions", { keyPath: "intentId" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction("editions", "readwrite");
-    tx.objectStore("editions").put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
 }
 
 const ledger = createOwnerLedger("harborlight-studio-v1");
@@ -102,7 +82,10 @@ async function handleReconcile(envelope) {
   addLine(card, "Verified sender", expectedCaller, true);
   addLine(card, "Delivery", res.found ? (res.status === "committed" ? "Saved" : "Declined") : "No receipt yet");
   addLine(card, "Saved editions", stats.records.length);
-  addLine(card, "Duplicates", Math.max(0, stats.mutationCount - stats.records.length));
+  const audit = auditEditions(stats);
+  addLine(card, "Duplicates", audit.duplicates);
+  if (audit.countMismatch) addLine(card, "Warning", "Save count and ledger rows disagree");
+  if (audit.missingAudio.size) addLine(card, "Missing or invalid audio", audit.missingAudio.size);
   bodyEl.append(card);
 
   titleEl.textContent = res.found
@@ -131,7 +114,7 @@ async function handleReconcile(envelope) {
 }
 
 async function handleCommitReview(envelope) {
-  eyebrowEl.textContent = "Studio confirmation · Origin B";
+  eyebrowEl.textContent = "Harborlight Radio · Studio confirmation";
   titleEl.textContent = "Review the cleared audio";
   subtitleEl.textContent = "Check the edits and credit before saving this edition in Harborlight Radio’s ledger.";
   bodyEl.replaceChildren();
@@ -157,21 +140,30 @@ async function handleCommitReview(envelope) {
   }
 
   // Verify every WAV and VTT byte buffer against its declared SHA-256 digest.
+  if (!Array.isArray(publicPayload.cuts) || !publicPayload.cuts.length ||
+      new Set(publicPayload.cuts.map(c => c.cutId)).size !== publicPayload.cuts.length) {
+    showStatus("The delivery needs distinct audio cuts. Nothing was saved.", "err");
+    activePort.postMessage({ protocol: HANDOFF_PROTOCOL, challenge: activeChallenge, type: "studio_result",
+      payload: { status: "refused", code: "MISSING_MEDIA", reason: "Invalid cut list." } });
+    done = true;
+    return;
+  }
   const verifiedMedia = [];
-  for (const cutMeta of publicPayload.cuts || []) {
+  for (const cutMeta of publicPayload.cuts) {
     const media = (mediaCuts || []).find((m) => m.cutId === cutMeta.cutId);
-    if (!media || !media.wavBytes) {
-      showStatus("An audio file is missing. Nothing was saved.", "err");
+    const wavBytes = media?.wavBytes instanceof Uint8Array ? media.wavBytes : new Uint8Array(media?.wavBytes);
+    if (!playableWav(wavBytes, cutMeta.keptSamples) || typeof media?.vttText !== "string" ||
+        !media.vttText.startsWith("WEBVTT")) {
+      showStatus("Audio or captions are missing or damaged. Nothing was saved.", "err");
       activePort.postMessage({
         protocol: HANDOFF_PROTOCOL,
         challenge: activeChallenge,
         type: "studio_result",
-        payload: { status: "refused", code: "MISSING_MEDIA", reason: `Missing WAV bytes for ${cutMeta.cutId}.` },
+        payload: { status: "refused", code: "MISSING_MEDIA", reason: `Invalid media for ${cutMeta.cutId}.` },
       });
       done = true;
       return;
     }
-    const wavBytes = media.wavBytes instanceof Uint8Array ? media.wavBytes : new Uint8Array(media.wavBytes);
     const actualWavHash = await sha256HexBytes(wavBytes);
     const actualVttHash = await sha256HexBytes(media.vttText || "");
     if (actualWavHash !== cutMeta.wavSha256 || actualVttHash !== cutMeta.vttSha256) {
@@ -275,16 +267,9 @@ confirmBtn?.addEventListener("click", async () => {
       resource,
       expectedVersion,
       payload: publicPayload,
+      attachment: { editionId: publicPayload.editionId, cuts: verifiedMedia },
       injectDropReply,
     });
-    if (res.status === "committed") {
-      await saveMediaRecord({
-        intentId,
-        editionId: publicPayload.editionId,
-        committedAt: res.receipt.committedAt,
-        cuts: verifiedMedia,
-      });
-    }
     done = true;
     showStatus(
       res.status === "committed"
@@ -300,13 +285,6 @@ confirmBtn?.addEventListener("click", async () => {
     });
   } catch (error) {
     if (error instanceof LostAcknowledgementError || error?.code === "LOST_ACK_AFTER_COMMIT") {
-      // Save the media bytes locally too because the durable ledger commit SUCCEEDED before the simulated reply drop!
-      await saveMediaRecord({
-        intentId,
-        editionId: publicPayload.editionId,
-        committedAt: Date.now(),
-        cuts: verifiedMedia,
-      });
       done = true;
       showStatus(
         "Saved once. Reply withheld for this test. Reload the Narrator Vault and choose “Check studio status”.",
@@ -319,7 +297,10 @@ confirmBtn?.addEventListener("click", async () => {
       });
       return;
     }
-    showStatus("We couldn’t confirm the save. Check studio status in the Narrator Vault.", "err");
+    done = true;
+    showStatus(error.name === "QuotaExceededError"
+      ? "Studio storage is full. This save was rolled back, including the audio and receipt."
+      : "We couldn’t confirm the save. Check studio status in the Narrator Vault.", "err");
     activePort.postMessage({
       protocol: HANDOFF_PROTOCOL,
       challenge: activeChallenge,

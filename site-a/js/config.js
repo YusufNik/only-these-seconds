@@ -17,4 +17,12 @@ export const SITE_CONFIG = Object.freeze({
   peerPageUrl: "https://yusufnik.github.io/only-these-seconds/",
   peerHandoffUrl: "https://yusufnik.github.io/only-these-seconds/handoff.html",
   peerToolName: "only_these_seconds_harborlight_studio",
+  syndicateLabel: "Northquay Podcast Syndicate",
+  syndicateOrigin: "https://northquay-podcast.firebaseapp.com",
+  syndicateBaseUrl: "https://northquay-podcast.firebaseapp.com",
+  syndicateNetworkName: "northquay_syndicate",
+  syndicateNetworkUrl: "https://northquay-podcast.firebaseapp.com/northquay_syndicate",
+  syndicatePageUrl: "https://northquay-podcast.firebaseapp.com/",
+  syndicateHandoffUrl: "https://northquay-podcast.firebaseapp.com/handoff.html",
+  syndicateToolName: "northquay_syndicate",
 });

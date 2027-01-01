@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "northquay_syndicate",
+  "front_man": "syndicate_editor",
+  "available": false,
+  "reason": "This is a static bundle; a public MCP facade requires an application host."
+}

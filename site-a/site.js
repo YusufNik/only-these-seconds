@@ -59,7 +59,7 @@ export class AssistantMount {
       if (status) {
         status.textContent = needsKey
           ? "Choose a connection in AI model settings to send a message. Editing the tape needs no key."
-          : "Narrator Assistant connected and protected by self-hosted Agent Customs.";
+          : "Narrator Assistant connected. Partner permissions are checked before contact.";
       }
       if (!needsKey) {
         AssistantMount.greet();
@@ -239,5 +239,6 @@ export class AssistantMount {
 }
 
 if (typeof window !== "undefined") {
-  await AssistantMount.start();
+  window.__otsCustomsReady = AssistantMount.start().then(() => AssistantMount.guard ?? null);
+  await window.__otsCustomsReady;
 }

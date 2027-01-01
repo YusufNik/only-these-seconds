@@ -28,7 +28,8 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "https://yusufnik.github.io"
+    "https://yusufnik.github.io",
+    "https://northquay-podcast.firebaseapp.com"
   ],
   "peer_policy": {
     "mode": "closed",

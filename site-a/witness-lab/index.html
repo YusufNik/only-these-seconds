@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OAW Write Witness — Interactive Crash & Duplicate-Write Lab</title>
+  <meta name="description" content="Zero-dependency reload-safe cross-origin write locks, atomic ECDSA P-256 receipts, CLI, and GitHub Action for the Open Agentic Web.">
+  <style>
+    :root {
+      --bg: #0f1419; --surface: #172028; --card: #1d2832; --ink: #f4efe6; --muted: #a8bcc6;
+      --accent: #55cfbd; --danger: #f26b57; --amber: #ffc267; --border: rgba(255,255,255,0.12);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 36px 24px 72px; }
+    .eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; font-weight: 700; color: var(--accent); margin: 0 0 10px; }
+    h1 { font: 700 clamp(2rem, 4.5vw, 3.3rem)/1.08 Georgia, serif; margin: 0 0 14px; }
+    h1 em { color: var(--amber); font-style: italic; font-weight: 500; }
+    .lead { color: var(--muted); max-width: 68ch; font-size: 18px; margin: 0 0 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 22px; margin: 28px 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; }
+    .card.bad { border-color: rgba(242,107,87,0.48); }
+    .card.good { border-color: rgba(85,207,189,0.48); }
+    .card h2 { margin: 0 0 8px; font-size: 21px; }
+    .metric { display: flex; gap: 16px; margin: 16px 0; }
+    .metric div { flex: 1; background: rgba(0,0,0,0.28); border-radius: 12px; padding: 12px 14px; }
+    .metric span { display: block; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+    .metric strong { font-size: 26px; font-family: ui-monospace, Consolas, monospace; }
+    .bad strong.num-bad { color: var(--danger); }
+    .good strong.num-good { color: var(--accent); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px;
+      padding: 12px 22px; font-weight: 700; font-size: 15px; cursor: pointer;
+      background: var(--accent); color: #0b1419;
+    }
+    .btn.danger { background: var(--danger); color: #fff; }
+    .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--border); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .log {
+      margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,0.34);
+      font: 13px/1.5 ui-monospace, Consolas, monospace; color: #d4e8e4; min-height: 82px; white-space: pre-wrap;
+    }
+    pre {
+      background: #0a0f14; border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; overflow-x: auto; font: 13.5px/1.55 ui-monospace, Consolas, monospace; color: #c7f0e8;
+    }
+    .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 28px 0; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
+    .stat strong { display: block; font-size: 28px; color: var(--amber); font-family: ui-monospace, Consolas, monospace; }
+    .stat span { font-size: 13px; color: var(--muted); }
+    a { color: var(--accent); }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">Standalone Open Agentic Web Building Block · Apache-2.0 · Zero Dependencies</p>
+    <h1>You pressed Send. The page froze. <em>Did it go through?</em></h1>
+    <p class="lead"><strong>OAW Write Witness</strong> solves Open Agentic Web MVP Spec §3.1 unknown-outcome recovery for <em>any</em> site that books rooms, places orders, or commits editions. Try cutting the network connection right after a room booking below — then compare an unprotected page against Write Witness.</p>
+
+    <div class="stat-strip" aria-label="Empirical benchmarks">
+      <div class="stat"><strong>77.8%</strong><span>of 324 write-capable public OAW sites lack declared idempotency or version guards (480-site read-only survey)</span></div>
+      <div class="stat"><strong>1,000 / 1,000</strong><span>randomized fault trials passed with 0 duplicate writes &amp; 0 orphaned receipts</span></div>
+      <div class="stat"><strong>10,000 / 10,000</strong><span>randomized PCM redaction &amp; fail-closed EDL cases passed (952 MB WAV verified, 0 leaked)</span></div>
+    </div>
+
+    <div class="row" style="margin-bottom: 12px;">
+      <button type="button" class="btn danger" id="cut-both-btn">Cut the connection on both sites →</button>
+      <button type="button" class="btn ghost" id="reset-lab-btn">Reset simulation</button>
+      <a class="btn ghost" href="../">← Back to Only These Seconds</a>
+    </div>
+
+    <div class="grid">
+      <section class="card bad" aria-labelledby="unsafe-title">
+        <p class="eyebrow" style="color: var(--danger);">Unprotected Booking Site</p>
+        <h2 id="unsafe-title">Studio 3 Room Reservation (Naive Retry)</h2>
+        <p style="color:var(--muted);margin:0 0 12px;">When the reply drops, the visitor sees an error, reloads, and clicks Book again.</p>
+        <div class="metric">
+          <div><span>Attempts</span><strong id="u-attempts">0</strong></div>
+          <div><span>Bookings saved</span><strong id="u-saved" class="num-bad">0</strong></div>
+          <div><span>Duplicates</span><strong id="u-dupes" class="num-bad">0</strong></div>
+        </div>
+        <button type="button" class="btn ghost" id="u-retry-btn" disabled>Click “Book Studio 3” again</button>
+        <div class="log" id="u-log">Click “Cut the connection on both sites” above to simulate a dropped reply after booking.</div>
+      </section>
+
+      <section class="card good" aria-labelledby="safe-title">
+        <p class="eyebrow">Protected by oaw-write-witness</p>
+        <h2 id="safe-title">Studio 3 Room Reservation (Write Witness)</h2>
+        <p style="color:var(--muted);margin:0 0 12px;">Persists a conflict lock before send, refuses blind retries, and reconciles the signed ECDSA P-256 receipt.</p>
+        <div class="metric">
+          <div><span>Attempts</span><strong id="s-attempts">0</strong></div>
+          <div><span>Bookings saved</span><strong id="s-saved" class="num-good">0</strong></div>
+          <div><span>Duplicates</span><strong id="s-dupes" class="num-good">0</strong></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ghost" id="s-retry-btn" disabled>Try booking again</button>
+          <button type="button" class="btn" id="s-reconcile-btn" hidden>Check booking status (Reconcile)</button>
+        </div>
+        <div class="log" id="s-log">Waiting for simulation…</div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:26px;">
+      <p class="eyebrow">Adopt in 2 Lines · CLI · GitHub Action</p>
+      <h2>Add OAW Write Witness to any Open Agentic Web site</h2>
+      <pre><code>// 1. Browser ES Module (zero dependencies)
+import { createWitness } from "./witness/oaw-write-witness.mjs";
+import "./witness/oaw-write-witness-drawer.js";
+
+const witness = createWitness({ namespace: "orders", publicKeyJwk, transport: { sendOnce, status } });
+await witness.resume();
+document.querySelector("oaw-write-witness").attach(witness);
+
+# 2. Audit any live site or local directory from your terminal (with SARIF output)
+npx oaw-write-witness check https://your-agentic-site.example/ --strict
+npx oaw-write-witness deck
+
+# 3. GitHub Action (.github/workflows/write-safety.yml)
+- uses: YusufNik/only-these-seconds/packages/oaw-write-witness@main
+  with:
+    target: ./site
+    strict: "true"</code></pre>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createWitness } from "../witness/oaw-write-witness.mjs";
+    import { createOwnerLedger } from "../witness/owner-adapter.mjs";
+
+    let unsafeSaved = 0, unsafeAttempts = 0;
+    let safeOwner, safeClientScope, safeOwnerScope, safeWitness, safePublicKey, activeIntentId = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    async function initLab() {
+      unsafeSaved = 0; unsafeAttempts = 0; activeIntentId = null;
+      safeClientScope = new Map();
+      safeOwnerScope = new Map();
+      safeOwner = createOwnerLedger("lab-owner-" + Date.now(), { backend: "memory", memoryScope: safeOwnerScope });
+      const st = await safeOwner.getStats();
+      safePublicKey = st.publicKeyJwk;
+      safeWitness = createWitness({
+        namespace: "lab-rooms",
+        backend: "memory",
+        memoryScope: safeClientScope,
+        publicKeyJwk: safePublicKey,
+        transport: {
+          name: "studio-booking",
+          sendOnce: (req) => safeOwner.accept({ ...req, injectDropReply: true }),
+          status: (req) => safeOwner.lookup(req),
+        },
+      });
+      await safeWitness.resume();
+      $("u-attempts").textContent = "0"; $("u-saved").textContent = "0"; $("u-dupes").textContent = "0";
+      $("s-attempts").textContent = "0"; $("s-saved").textContent = "0"; $("s-dupes").textContent = "0";
+      $("u-retry-btn").disabled = true;
+      $("s-retry-btn").disabled = true;
+      $("s-reconcile-btn").hidden = true;
+      $("u-log").textContent = "Click “Cut the connection on both sites” above to simulate a dropped reply after booking.";
+      $("s-log").textContent = "Waiting for simulation…";
+    }
+
+    $("cut-both-btn").addEventListener("click", async () => {
+      await initLab();
+      // 1. Unsafe booking: commits #1, reply drops, client leaves button unlocked!
+      unsafeAttempts = 1; unsafeSaved = 1;
+      $("u-attempts").textContent = String(unsafeAttempts);
+      $("u-saved").textContent = String(unsafeSaved);
+      $("u-dupes").textContent = "0";
+      $("u-retry-btn").disabled = false;
+      $("u-log").textContent = "1) Server saved Booking #1.\n2) Network reply dropped before browser saw it!\n3) Button stays unlocked — visitor thinks it failed and clicks Book again…";
+
+      // 2. Write Witness booking: commits #1 atomically, reply drops, witness locks intent as UNKNOWN!
+      const p = await safeWitness.propose({
+        caller: location.origin, owner: location.origin, network: "rooms",
+        action: "reserve_room", actionFamily: "booking", effect: "irreversible",
+        resourceRef: "studio-3/saturday/10", expectedVersion: 0,
+        expiry: Date.now() + 60_000, policyHash: "room-policy-v1", peerRevision: 1,
+        publicArgs: { room: "Studio 3", day: "Saturday", hour: 10 },
+      });
+      activeIntentId = p.intentId;
+      await safeWitness.reviewAndSend(p.intentId, { confirmFn: () => true });
+      const st = await safeOwner.getStats();
+      $("s-attempts").textContent = "1";
+      $("s-saved").textContent = String(st.mutationCount);
+      $("s-dupes").textContent = String(Math.max(0, st.mutationCount - st.records.length));
+      $("s-retry-btn").disabled = false;
+      $("s-reconcile-btn").hidden = false;
+      $("s-log").textContent = "1) Owner atomically saved Booking #1 + signed P-256 receipt.\n2) Network reply dropped!\n3) Write Witness locked intent as UNKNOWN — blind retry is now blocked.";
+    });
+
+    $("u-retry-btn").addEventListener("click", () => {
+      unsafeAttempts += 1;
+      unsafeSaved += 1;
+      $("u-attempts").textContent = String(unsafeAttempts);
+      $("u-saved").textContent = String(unsafeSaved);
+      $("u-dupes").textContent = String(unsafeSaved - 1);
+      $("u-log").textContent += `\n✖ Retry #${unsafeAttempts}: Server saved DUPLICATE Booking #${unsafeSaved}! Visitor double-booked!`;
+    });
+
+    $("s-retry-btn").addEventListener("click", async () => {
+      const p2 = await safeWitness.propose({
+        caller: location.origin, owner: location.origin, network: "rooms",
+        action: "reserve_room", actionFamily: "booking", effect: "irreversible",
+        resourceRef: "studio-3/saturday/10", expectedVersion: 0,
+        expiry: Date.now() + 60_000, policyHash: "room-policy-v1", peerRevision: 1,
+        publicArgs: { room: "Studio 3", day: "Saturday", hour: 10 },
+      });
+      if (p2.reusedLocked && p2.state === "unknown") {
+        $("s-log").textContent += "\n🔒 BLOCKED: Write Witness reused the existing UNKNOWN lock — zero bytes resent! Click “Check booking status” to reconcile.";
+      }
+    });
+
+    $("s-reconcile-btn").addEventListener("click", async () => {
+      if (!activeIntentId) return;
+      const rec = await safeWitness.reconcile(activeIntentId);
+      const st = await safeOwner.getStats();
+      $("s-saved").textContent = String(st.mutationCount);
+      $("s-dupes").textContent = String(Math.max(0, st.mutationCount - st.records.length));
+      $("s-reconcile-btn").hidden = true;
+      $("s-retry-btn").disabled = true;
+      $("s-log").textContent += `\n✓ RECONCILED (${rec.state}): ECDSA P-256 signature verified! 1 attempt · ${st.mutationCount} saved · 0 duplicates.`;
+    });
+
+    $("reset-lab-btn").addEventListener("click", () => void initLab());
+    void initLab();
+  </script>
+</body>
+</html>

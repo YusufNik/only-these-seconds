@@ -1,0 +1,83 @@
+{
+  "brand": "Northquay Podcast Syndicate",
+  "networks": [
+    {
+      "name": "northquay_syndicate",
+      "front_man": "syndicate_editor",
+      "hocon": "./northquay_syndicate.network.json",
+      "description": "Inspect Northquay Podcast Syndicate's 48 kHz cut plans, live revision, length limits, exclusivity rule, accepted repairs and editor clearances.",
+      "tags": [
+        "agentified-website",
+        "oral-history",
+        "podcast-syndication",
+        "mvp-0.3"
+      ],
+      "sample_queries": [
+        "Which sentences from the Mill Street 1998 interview does Northquay use, and what are their exact sample ranges?",
+        "If the narrator withdraws Sentence 3, which repair does Northquay accept for the podcast chapter?",
+        "Why can't Northquay use Sentence 1 as an opening hook?",
+        "Publish Revision 3 and show me what it adds.",
+        "Record a clearance for northquay-voices-ep12-mill-street at the live revision."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1",
+    "publisher_funded": false
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Leaf syndicate origin: serves public read-only cut plans and terms through its bridge and calls no external peer networks."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "northquay_syndicate",
+    "front_man": "syndicate_editor",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#7d2b41"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "northquay_syndicate",
+        "front_man": "syndicate_editor",
+        "aliases": [
+          "northquay_syndicate",
+          "syndicate_editor"
+        ],
+        "url": "northquay_syndicate"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_syndicate_plan",
+      "get_syndicate_terms",
+      "select_syndicate_revision",
+      "record_syndicate_clearance"
+    ]
+  }
+}

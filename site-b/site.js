@@ -42,7 +42,7 @@ export class StudioAssistantMount {
       if (status) {
         status.textContent = needsKey
           ? "Choose a connection in AI model settings to send a message. The studio desk works without a key."
-          : "Studio Assistant connected and protected by self-hosted Agent Customs.";
+          : "Studio Assistant connected. Partner permissions are checked before contact.";
       }
       if (!needsKey) {
         StudioAssistantMount.greet();

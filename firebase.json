@@ -1,53 +1,106 @@
 {
-  "hosting": {
-    "site": "only-these-seconds",
-    "public": "site-a",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "!/.well-known/**",
-      "**/node_modules/**",
-      "tests/**"
-    ],
-    "headers": [
-      {
-        "source": "/{agent-manifest.json,narrator_vault.network.json,links.json,agent-mcp.json}",
-        "headers": [
-          { "key": "Access-Control-Allow-Origin", "value": "*" },
-          { "key": "Cache-Control", "value": "public, max-age=60" }
-        ]
-      },
-      {
-        "source": "/.well-known/**",
-        "headers": [
-          { "key": "Access-Control-Allow-Origin", "value": "*" },
-          { "key": "Cache-Control", "value": "public, max-age=60" }
-        ]
-      },
-      {
-        "source": "/bridge/**",
-        "headers": [
-          { "key": "Access-Control-Allow-Origin", "value": "*" },
-          { "key": "Cache-Control", "value": "public, max-age=60" }
-        ]
-      },
-      {
-        "source": "/runtime/sandbox-worker.js",
-        "headers": [
-          {
-            "key": "Content-Security-Policy",
-            "value": "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"
-          }
-        ]
-      },
-      {
-        "source": "**",
-        "headers": [
-          { "key": "X-Content-Type-Options", "value": "nosniff" },
-          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-          { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
-        ]
-      }
-    ]
-  }
+  "hosting": [
+    {
+      "site": "only-these-seconds",
+      "public": "site-a",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "!/.well-known/**",
+        "**/node_modules/**",
+        "tests/**"
+      ],
+      "headers": [
+        {
+          "source": "/{agent-manifest.json,narrator_vault.network.json,links.json,agent-mcp.json}",
+          "headers": [
+            { "key": "Access-Control-Allow-Origin", "value": "*" },
+            { "key": "Cache-Control", "value": "public, max-age=60" }
+          ]
+        },
+        {
+          "source": "/.well-known/**",
+          "headers": [
+            { "key": "Access-Control-Allow-Origin", "value": "*" },
+            { "key": "Cache-Control", "value": "public, max-age=60" }
+          ]
+        },
+        {
+          "source": "/bridge/**",
+          "headers": [
+            { "key": "Access-Control-Allow-Origin", "value": "*" },
+            { "key": "Cache-Control", "value": "public, max-age=60" }
+          ]
+        },
+        {
+          "source": "/runtime/sandbox-worker.js",
+          "headers": [
+            {
+              "key": "Content-Security-Policy",
+              "value": "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"
+            }
+          ]
+        },
+        {
+          "source": "**",
+          "headers": [
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+          ]
+        }
+      ]
+    },
+    {
+      "site": "northquay-podcast",
+      "public": "site-c",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "!/.well-known/**",
+        "**/node_modules/**",
+        "tests/**"
+      ],
+      "headers": [
+        {
+          "source": "/{agent-manifest.json,northquay_syndicate.network.json,links.json,agent-mcp.json}",
+          "headers": [
+            { "key": "Access-Control-Allow-Origin", "value": "*" },
+            { "key": "Cache-Control", "value": "public, max-age=60" }
+          ]
+        },
+        {
+          "source": "/.well-known/**",
+          "headers": [
+            { "key": "Access-Control-Allow-Origin", "value": "*" },
+            { "key": "Cache-Control", "value": "public, max-age=60" }
+          ]
+        },
+        {
+          "source": "/bridge/**",
+          "headers": [
+            { "key": "Access-Control-Allow-Origin", "value": "*" },
+            { "key": "Cache-Control", "value": "public, max-age=60" }
+          ]
+        },
+        {
+          "source": "/runtime/sandbox-worker.js",
+          "headers": [
+            {
+              "key": "Content-Security-Policy",
+              "value": "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"
+            }
+          ]
+        },
+        {
+          "source": "**",
+          "headers": [
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+          ]
+        }
+      ]
+    }
+  ]
 }

@@ -4,64 +4,9 @@
 // Reads committed narrator editions directly from Origin B's first-party IndexedDB ledger.
 
 import { STUDIO_CONFIG } from "./config.js";
+import { auditEditions, playableWav } from "./edition-audit.js";
 import { getCutPlanSnapshot, getReleaseTermsSnapshot, STUDIO_CATALOG } from "./studio-data.js";
-import { createOwnerLedger, verifyOwnerSignature } from "../witness/owner-adapter.mjs";
-
-const MEDIA_DB_NAME = "ots-studio-media/v1";
-
-/**
- * Small browser-local IndexedDB blob store for accepted cleared WAV/VTT payloads so
- * Origin B's Studio Desk can play back and download accepted cleared cuts after reload.
- */
-function openMediaStore() {
-  if (typeof indexedDB === "undefined") {
-    const map = new Map();
-    return {
-      async put(key, val) { map.set(key, val); },
-      async get(key) { return map.get(key) || null; },
-      async getAll() { return Array.from(map.values()); },
-    };
-  }
-  const opening = new Promise((resolve, reject) => {
-    const req = indexedDB.open(MEDIA_DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains("editions")) {
-        req.result.createObjectStore("editions", { keyPath: "intentId" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-  return {
-    async put(_key, val) {
-      const db = await opening;
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction("editions", "readwrite");
-        tx.objectStore("editions").put(val);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    },
-    async get(key) {
-      const db = await opening;
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction("editions", "readonly");
-        const req = tx.objectStore("editions").get(key);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-      });
-    },
-    async getAll() {
-      const db = await opening;
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction("editions", "readonly");
-        const req = tx.objectStore("editions").getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    },
-  };
-}
+import { createOwnerLedger } from "../witness/owner-adapter.mjs";
 
 export class StudioPage {
   constructor() {
@@ -69,7 +14,6 @@ export class StudioPage {
     this.selectedCutId = "promo_teaser";
     this.complianceRecords = [];
     this.ledger = createOwnerLedger("harborlight-studio-v1");
-    this.mediaStore = openMediaStore();
     this.acceptedSnapshot = { mutationCount: 0, versions: {}, records: [], keyThumbprint: "" };
     this.audioUrls = [];
   }
@@ -247,10 +191,8 @@ export class StudioPage {
     try {
       const stats = await this.ledger.getStats();
       this.acceptedSnapshot = stats;
-      const mediaEntries = await this.mediaStore.getAll();
-      const mediaByIntent = new Map(mediaEntries.map((m) => [m.intentId, m]));
       if (typeof document !== "undefined") {
-        await this.renderAcceptedLedger(stats, mediaByIntent);
+        await this.renderAcceptedLedger(stats);
       }
       return stats;
     } catch (error) {
@@ -337,7 +279,7 @@ export class StudioPage {
     }
   }
 
-  async renderAcceptedLedger(stats, mediaByIntent) {
+  async renderAcceptedLedger(stats) {
     for (const url of this.audioUrls) {
       try { URL.revokeObjectURL(url); } catch { /* ignore */ }
     }
@@ -348,11 +290,22 @@ export class StudioPage {
     const dupEl = document.querySelector("#metric-duplicates");
     if (mutEl) mutEl.textContent = String(stats.mutationCount);
     if (edEl) edEl.textContent = String(stats.records.length);
-    if (dupEl) dupEl.textContent = String(Math.max(0, stats.mutationCount - stats.records.length));
+    const audit = auditEditions(stats);
+    if (dupEl) dupEl.textContent = String(audit.duplicates);
 
     const container = document.querySelector("#accepted-editions-list");
     if (!container) return;
     container.replaceChildren();
+    if (audit.countMismatch || audit.duplicates) {
+      const warning = document.createElement("p");
+      warning.setAttribute("role", "alert");
+      warning.className = "status-banner err";
+      warning.textContent = [
+        audit.countMismatch && "The save count differs from the number of ledger entries.",
+        audit.duplicates && "Duplicate deliveries found. Check the ledger before broadcast.",
+      ].filter(Boolean).join(" ");
+      container.append(warning);
+    }
 
     if (!stats.records.length) {
       const p = document.createElement("p");
@@ -373,6 +326,12 @@ export class StudioPage {
       const badge = document.createElement("span");
       badge.className = "pill pill-emerald";
       badge.textContent = "Signed receipt";
+      const flagMissing = () => {
+        badge.className = "pill pill-vermilion";
+        badge.setAttribute("role", "alert");
+        badge.textContent = "⚠ Missing or unplayable audio · Do not broadcast";
+      };
+      if (audit.missingAudio.has(rec)) flagMissing();
       top.append(title, badge);
 
       const meta = document.createElement("p");
@@ -381,9 +340,10 @@ export class StudioPage {
       meta.textContent = `${cutCount} cleared ${cutCount === 1 ? "edit" : "edits"} · ${((rec.payload?.totalExcisedSamples || 0) / STUDIO_CATALOG.sampleRate).toFixed(2)} s removed`;
       box.append(top, meta);
 
-      const media = mediaByIntent.get(rec.intentId);
+      const media = rec.attachment;
       if (media && Array.isArray(media.cuts)) {
         for (const cut of media.cuts) {
+          if (!cut) continue;
           const cutRow = document.createElement("div");
           cutRow.className = "accepted-cut";
 
@@ -391,11 +351,12 @@ export class StudioPage {
           cutLabel.textContent = `${cut.title} · ${cut.outputDurationSec} s`;
           cutRow.append(cutLabel);
 
-          if (cut.wavBytes) {
+          if (playableWav(cut.wavBytes)) {
             const blob = new Blob([cut.wavBytes], { type: "audio/wav" });
             const url = URL.createObjectURL(blob);
             this.audioUrls.push(url);
             const audio = document.createElement("audio");
+            audio.addEventListener("error", flagMissing, { once: true });
             audio.controls = true;
             audio.setAttribute("aria-label", cut.title);
             audio.src = url;

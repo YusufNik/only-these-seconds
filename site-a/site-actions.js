@@ -24,7 +24,10 @@ class VaultSiteActions {
         properties: {},
         additionalProperties: false,
       },
-      execute: () => VaultApp.page.getState(),
+      execute: async () => {
+        await VaultApp.page.ensureMasterLoaded();
+        return VaultApp.page.getState();
+      },
     };
   }
 

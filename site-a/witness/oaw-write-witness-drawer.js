@@ -56,7 +56,7 @@ function download(bundle) {
 }
 const tabs = ['Deliveries & Locks', 'Crash & Safety Tests (11)', 'Privacy & Contact Log'];
 const eventNames = {
-  security_guard: 'Agent Customs is ready',
+  security_guard: 'Partner checks are ready',
   consent_declined: 'Permission declined',
   peer_read_cleared: 'Studio edits checked',
   peer_read_error: 'Studio check incomplete',

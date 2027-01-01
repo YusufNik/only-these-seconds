@@ -9,10 +9,31 @@ import { fileURLToPath } from "node:url";
 
 import { getCutPlanSnapshot, getReleaseTermsSnapshot, STUDIO_CATALOG } from "../js/studio-data.js";
 import { StudioPage } from "../js/studio-page.js";
+import { auditEditions, playableWav } from "../js/edition-audit.js";
 import { registerActions as registerBridgeActions } from "../bridge/bridge-actions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_B = path.resolve(__dirname, "..");
+
+test("ledger counts duplicate keys or operations once per extra row and flags missing audio independently", () => {
+  const wavBytes = Buffer.from("524946462600000057415645666d7420100000000100010080bb0000007701000200100064617461020000000000", "hex");
+  const record = { resource: "episode", payloadDigest: "digest", keyCommitment: "key",
+    payload: { cuts: [{ cutId: "doc", keptSamples: 1 }] },
+    attachment: { cuts: [{ cutId: "doc", wavBytes }] } };
+  assert.equal(playableWav(wavBytes), true);
+  assert.equal(playableWav(wavBytes.slice(0, 44)), false);
+  assert.equal(playableWav(new Uint8Array(46)), false);
+  const same = auditEditions({ records: [record, structuredClone(record)], mutationCount: 2 });
+  assert.equal(same.duplicates, 1);
+  assert.equal(same.countMismatch, false);
+  assert.equal(same.missingAudio.size, 0);
+  const missing = { ...record, keyCommitment: "another key", attachment: undefined };
+  const invalid = { ...record, payloadDigest: "different", attachment: { cuts: [] } };
+  const audit = auditEditions({ records: [record, missing, invalid], mutationCount: 4 });
+  assert.equal(audit.duplicates, 2);
+  assert.equal(audit.countMismatch, true);
+  assert.deepEqual([...audit.missingAudio], [missing, invalid]);
+});
 
 test("Studio EDL catalog exposes exact 48 kHz clip ranges for both cuts without narrator private data", () => {
   const plan = getCutPlanSnapshot("all");

@@ -235,6 +235,14 @@ export function validateCutPlan(cutPlan, {
       if (clip.speed !== undefined && clip.speed !== 1) {
         errors.push(`Clip "${clip.clipId || i}" uses unsupported speed factor ${clip.speed}; only 1.0x is permitted.`);
       }
+      if ((clip.pitchSemitones !== undefined && clip.pitchSemitones !== 0) ||
+          (clip.pitchShift !== undefined && clip.pitchShift !== 0) ||
+          (clip.pitch !== undefined && clip.pitch !== 0 && clip.pitch !== 1)) {
+        errors.push(`Clip "${clip.clipId || i}" declares an unverified pitch shift; refused fail-closed.`);
+      }
+      if (clip.dsp !== undefined || clip.transform !== undefined) {
+        errors.push(`Clip "${clip.clipId || i}" declares an unverified DSP transform; refused fail-closed.`);
+      }
       if (Array.isArray(clip.effects) && clip.effects.length > 0) {
         errors.push(`Clip "${clip.clipId || i}" declares unverified DSP effects (${clip.effects.join(", ")}); refused fail-closed.`);
       }

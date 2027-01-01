@@ -1,0 +1,55 @@
+{
+  "name": "Northquay Podcast Syndicate",
+  "description": "Independent podcast publisher. Publishes its 48 kHz cut plans, live revision, exclusivity rule and accepted repairs for a 1998 oral history (Open Agentic Web MVP Profile 0.3).",
+  "url": "https://northquay-podcast.firebaseapp.com/",
+  "version": "1.0.0",
+  "protocolVersion": "0.3.0",
+  "provider": {
+    "organization": "Only These Seconds (Open Source Apache-2.0)",
+    "url": "https://github.com/YusufNik/only-these-seconds"
+  },
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false,
+    "stateTransitionHistory": true
+  },
+  "defaultInputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "get_syndicate_plan",
+      "name": "Inspect podcast cut plans",
+      "description": "Returns the live revision, exact source sample ranges, length limits and accepted repairs for the podcast chapter and social audiogram.",
+      "tags": [
+        "oral-history",
+        "podcast",
+        "audio-edl",
+        "open-agentic-web"
+      ]
+    },
+    {
+      "id": "get_syndicate_terms",
+      "name": "Inspect syndication terms",
+      "description": "Returns allowed purposes, credit, expiry date, length limits and the exclusivity rule on Sentence 1.",
+      "tags": [
+        "consent",
+        "licensing",
+        "syndication"
+      ]
+    }
+  ],
+  "extensions": {
+    "openAgenticWeb": {
+      "profile": "0.3",
+      "manifestUrl": "./agent-manifest.json",
+      "networkName": "northquay_syndicate",
+      "frontMan": "syndicate_editor"
+    }
+  }
+}

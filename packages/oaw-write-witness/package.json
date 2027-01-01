@@ -1,15 +1,52 @@
 {
   "name": "oaw-write-witness",
-  "license": "Apache-2.0",
   "version": "1.0.0",
-  "description": "Review, record and reconcile browser writes with signed owner receipts.",
+  "description": "Reload-safe cross-origin write locks, atomic ECDSA P-256 receipts, unknown-outcome reconciliation, and write-safety CLI/CI auditor for Open Agentic Web (MVP Profile 0.3) sites.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "license": "Apache-2.0",
+  "author": "Yusuf Nizan",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YusufNik/only-these-seconds.git",
+    "directory": "packages/oaw-write-witness"
+  },
+  "homepage": "https://only-these-seconds.web.app/",
+  "keywords": [
+    "open-agentic-web",
+    "neuro-san",
+    "idempotency",
+    "write-locks",
+    "reconciliation",
+    "web-crypto",
+    "indexeddb",
+    "sarif"
+  ],
+  "main": "./oaw-write-witness.mjs",
   "exports": {
     ".": "./oaw-write-witness.mjs",
     "./owner": "./owner-adapter.mjs",
-    "./drawer": "./oaw-write-witness-drawer.js",
-    "./oaw-write-witness.css": "./oaw-write-witness.css"
+    "./storage": "./storage.mjs",
+    "./drawer": "./oaw-write-witness-drawer.js"
   },
-  "files": ["*.mjs", "*.js", "*.css", "examples/"]
+  "bin": {
+    "oaw-write-witness": "./bin/oaw-write-witness.mjs"
+  },
+  "files": [
+    "oaw-write-witness.mjs",
+    "owner-adapter.mjs",
+    "storage.mjs",
+    "oaw-write-witness-drawer.js",
+    "oaw-write-witness.css",
+    "bin/",
+    "examples/",
+    "action.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "deck": "node ./bin/oaw-write-witness.mjs deck"
+  }
 }

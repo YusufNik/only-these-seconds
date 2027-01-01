@@ -65,7 +65,10 @@ async function main() {
   }
 
   const fbConfig = JSON.parse(fs.readFileSync(path.join(ROOT, "firebase.json"), "utf8"));
-  const hostingHeaders = (fbConfig.hosting?.headers || []).map((rule) => ({
+  const hostingEntry = Array.isArray(fbConfig.hosting)
+    ? fbConfig.hosting.find((h) => h.site === opts.site) || fbConfig.hosting[0]
+    : fbConfig.hosting;
+  const hostingHeaders = (hostingEntry?.headers || []).map((rule) => ({
     glob: rule.source,
     headers: Object.fromEntries((rule.headers || []).map((h) => [h.key, h.value])),
   }));

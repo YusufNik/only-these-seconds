@@ -97,16 +97,19 @@ export function createOwnerLedger(namespace, options = {}) {
         code: fence ? 'ATTEMPT_FENCED' : 'STALE_VERSION',
         reason: fence ? reason : 'Resource version changed' });
       const receipt = await sign(keys, fields);
-      const record = mutated ? { intentId, resource, payload, payloadDigest, resultVersion,
+      const record = mutated ? { intentId, keyCommitment, resource, payload, payloadDigest, resultVersion,
         mutationCount, committedAt: receipt.committedAt } : null;
       const saved = await db.run(reads, ([other, total = 0, latest], tx) => {
         if (other || total !== count || latest?.value !== version?.value) return false;
+        // The replay/lookup response stays small and never exposes owner-local bytes.
+        // Only the records store holds the attachment, cloned by the same transaction.
+        tx.put('attempts', keyCommitment, { receipt, record });
         if (mutated) {
           tx.put('meta', 'mutationCount', mutationCount);
           tx.put('versions', resource, { resource, value: resultVersion });
-          tx.put('records', mutationCount, record);
+          tx.put('records', mutationCount, input.attachment === undefined
+            ? record : { ...record, attachment: input.attachment });
         }
-        tx.put('attempts', keyCommitment, { receipt, record });
         return true;
       });
       if (!saved) continue;

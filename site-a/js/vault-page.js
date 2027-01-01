@@ -5,6 +5,7 @@
 // Zero private narrator fields (archiveHandle, embargoRationale, master WAV bytes) ever
 // leave this browser or enter tool results sent to peer origins.
 
+import { LocalEditor } from "./byo-audio.js";
 import { SITE_CONFIG } from "./config.js";
 import { FALLBACK_PRODUCER_CUTS, INTERVIEW_FIXTURE } from "./interview-data.js";
 import {
@@ -12,6 +13,7 @@ import {
   encodePcm16MonoWav,
   parsePcm16MonoWav,
   redactAllCuts,
+  sha256BytesHex,
   SAMPLE_RATE,
 } from "./pcm-redactor.js";
 import { buildSyntheticTestMaster, runHeldOutBenchmark } from "./benchmark-suite.js";
@@ -33,6 +35,9 @@ function buildNodeFallbackMaster() {
 }
 
 const cue3 = INTERVIEW_FIXTURE.cues.find(cue => cue.id === "cue-3");
+const localOnly = Object.freeze({ ok: false, reason: "Personal recordings are only available in the local editor." });
+const draftKey = "ots_vault_draft_v3";
+const privateText = "[Kept private in browser — not sent to AI]";
 const sentence = cue => "Sentence " + cue.id.split("-")[1];
 const cutName = cut => ({ radio_feature: "Documentary Feature", promo_teaser: "Season 4 Promo Trailer" }[cut.cutId] ?? cut.title);
 const repairs = {
@@ -143,7 +148,7 @@ export class VaultPage {
         contacted: false,
         contactedOrigin: SITE_CONFIG.selfOrigin,
         customsVerdict: "ARMED_STRICT",
-        summary: "Self-hosted Agent Customs installed (strict=true, locks=true, canary=true).",
+        summary: "Partner verification enabled with strict checks and locks.",
         sly_data: {
           allowed: [],
           blocked: ["archiveHandle", "narratorLegalName", "embargoRationale", "masterWavBytes"],
@@ -152,8 +157,88 @@ export class VaultPage {
     }
   }
 
-  async ensureMasterLoaded() {
-    if (this.masterWav) return this.masterWav;
+  saveDraft(reset = false) {
+    if (typeof window === "undefined" || !this.sourceFingerprint) return;
+    try {
+      if (reset) window.localStorage.removeItem(draftKey);
+      else window.localStorage.setItem(draftKey, JSON.stringify({
+        sourceFingerprint: this.sourceFingerprint,
+        withdrawals: Array.from(this.withdrawals, ([id, purposes]) => [id, [...purposes]]),
+        selectedRepairId: this.selectedRepairId,
+        peerSource: this.peerSource,
+        peerRevision: this.peerCutsMeta.revision,
+        version: this.version,
+      }));
+      this.draftWarning("");
+    } catch {
+      this.draftWarning("Draft storage unavailable. Reloading may lose your edits. Download the cleared files now.");
+    }
+  }
+
+  draftWarning(message) {
+    const warning = globalThis.document?.querySelector("#draft-warning");
+    if (warning) {
+      warning.textContent = message;
+      warning.hidden = !message;
+    }
+  }
+
+  restoreDraft() {
+    try {
+      const draft = JSON.parse(window.localStorage.getItem(draftKey));
+      if (!draft) return;
+      if (draft.sourceFingerprint !== this.sourceFingerprint) {
+        this.draftWarning("A draft belongs to a different recording. Review this tape before sending.");
+        return;
+      }
+      const withdrawals = new Map();
+      for (const [id, purposes] of draft.withdrawals) {
+        if (!INTERVIEW_FIXTURE.cues.some(c => c.id === id) || !Array.isArray(purposes) ||
+            !purposes.length || !purposes.every(p => INTERVIEW_FIXTURE.allowedPurposes.includes(p))) {
+          throw new Error("Invalid saved withdrawal");
+        }
+        withdrawals.set(id, new Set(purposes));
+      }
+      this.withdrawals = withdrawals;
+      if (Object.hasOwn(INTERVIEW_FIXTURE.repairOptions, draft.selectedRepairId)) {
+        this.selectedRepairId = draft.selectedRepairId;
+      }
+      if (Number.isSafeInteger(draft.version) && draft.version >= 0) this.version = draft.version;
+      // The bundled plan mirrors the studio at this revision. Never represent a
+      // different revision as verified, or contact the studio on a reload.
+      if (draft.peerSource === "live_origin_b" && draft.peerRevision === this.peerCutsMeta.revision) {
+        this.peerSource = draft.peerSource;
+        this.restoredPeer = true;
+      } else if (draft.peerRevision !== this.peerCutsMeta.revision) {
+        this.draftWarning("Your privacy edits are restored. The studio revision changed. Check its latest list.");
+      }
+      this.setFeedback("Saved edits restored for this recording. Review the cuts below.", "ok");
+    } catch {
+      this.draftWarning("Couldn’t read your saved edits. Review every sentence before sending.");
+    }
+  }
+
+  async resetEdits() {
+    this.withdrawals.clear();
+    this.selectedRepairId = "none";
+    this.sealedPackage = null;
+    this.peerSource = "cached_preview";
+    this.restoredPeer = false;
+    this.peerCutsMeta = structuredClone(FALLBACK_PRODUCER_CUTS);
+    this.version += 1;
+    this.saveDraft(true);
+    await this.recomputeRedactions();
+    this.setFeedback("Original edits restored. You can choose new sentences to keep private.", "ok");
+  }
+
+  ensureMasterLoaded() {
+    return this.loading ??= this.loadMaster().catch(error => {
+      this.loading = null;
+      throw error;
+    });
+  }
+
+  async loadMaster() {
     if (typeof window === "undefined" || typeof fetch !== "function") {
       this.masterWav = buildNodeFallbackMaster();
       this.masterPeaks = computeWaveformPeaks(this.masterWav.samples, 280);
@@ -166,7 +251,9 @@ export class VaultPage {
       throw new Error(`Could not load master WAV (${res.status}).`);
     }
     const buf = await res.arrayBuffer();
+    this.sourceFingerprint = await sha256BytesHex(buf);
     this.masterWav = parsePcm16MonoWav(buf, { expectedSampleRate: SAMPLE_RATE });
+    this.restoreDraft();
     this.masterPeaks = computeWaveformPeaks(this.masterWav.samples, 280);
 
     const player = document.querySelector("#master-audio-player");
@@ -242,13 +329,17 @@ export class VaultPage {
   async recomputeRedactions() {
     if (!this.masterWav) return null;
     const cutPlans = this.buildEffectiveCutPlans(this.selectedRepairId);
-    this.redactionResult = await redactAllCuts({
+    const version = this.version;
+    this.redactionResult = null;
+    const result = await redactAllCuts({
       masterWav: this.masterWav,
       masterCues: INTERVIEW_FIXTURE.cues,
       cutPlans,
       withdrawnIntervals: this.getWithdrawnIntervalsArray(),
       allowedPurposes: INTERVIEW_FIXTURE.allowedPurposes,
     });
+    if (version !== this.version) return null;
+    this.redactionResult = result;
     if (typeof document !== "undefined") {
       this.renderAll();
     }
@@ -264,30 +355,24 @@ export class VaultPage {
       sampleRate: SAMPLE_RATE,
       supportedPurposes: [...INTERVIEW_FIXTURE.allowedPurposes],
       metadataChunksAllowedOnExport: 0,
-      privacyBoundary: "Raw master WAV, archive handle, legal identity, and embargo rationale never leave Origin A.",
+      privacyBoundary: "Original recording, archive ID, legal identity and private notes stay in the vault.",
     };
   }
 
+  toolCue(cue, purposes = this.withdrawals.get(cue.id)) {
+    const { id, startSec, endSec, durationSec, sensitivity } = cue;
+    const withdrawnPurposes = Array.from(purposes || []);
+    const textRedacted = sensitivity !== "public" || withdrawnPurposes.length > 0;
+    const reusedInCuts = this.peerCutsMeta.cuts
+      .filter(cut => cut.clips.some(cl => cl.startSample < cue.endSample && cl.endSample > cue.startSample))
+      .map(cut => cut.cutId);
+    return { id, startSec, endSec, durationSec, sensitivity, withdrawnPurposes, reusedInCuts,
+      textRedacted, text: textRedacted ? privateText : cue.text };
+  }
+
   getState() {
-    const cues = INTERVIEW_FIXTURE.cues.map((c) => {
-      const withdrawnFor = Array.from(this.withdrawals.get(c.id) || []);
-      const usedInCuts = this.peerCutsMeta.cuts
-        .filter((cut) => cut.clips.some((cl) => Math.min(cl.endSample, c.endSample) > Math.max(cl.startSample, c.startSample)))
-        .map((cut) => cut.cutId);
-      return {
-        id: c.id,
-        startSec: c.startSec,
-        endSec: c.endSec,
-        durationSec: c.durationSec,
-        startSample: c.startSample,
-        endSample: c.endSample,
-        sensitivity: c.sensitivity,
-        text: c.text,
-        usedInCuts,
-        withdrawn: withdrawnFor.length > 0,
-        withdrawnPurposes: withdrawnFor,
-      };
-    });
+    if (this.localEditor?.active) return localOnly;
+    const cues = INTERVIEW_FIXTURE.cues.map(cue => this.toolCue(cue));
 
     const cutsSummary = (this.redactionResult?.cuts || []).map((c) => ({
       cutId: c.cutId,
@@ -330,7 +415,7 @@ export class VaultPage {
       repairOptions: Object.values(INTERVIEW_FIXTURE.repairOptions).map((r) => ({
         id: r.id,
         label: r.label,
-        summary: r.summary,
+        summary: r.replacementClip ? "Replace the trailer opening with the selected approved sentence." : r.summary,
       })),
       sealedPackage: this.sealedPackage
         ? {
@@ -347,6 +432,7 @@ export class VaultPage {
   }
 
   async previewWithdrawal(args = {}) {
+    if (this.localEditor?.active) return localOnly;
     await this.ensureMasterLoaded();
     const cue = INTERVIEW_FIXTURE.cues.find((c) => c.id === args.cueId);
     if (!cue) {
@@ -373,6 +459,7 @@ export class VaultPage {
       ok: true,
       dryRun: true,
       cueId: cue.id,
+      cue: this.toolCue(cue, purposes),
       purposes,
       summary: preview.summary,
       cuts: preview.cuts.map((c) => ({
@@ -390,12 +477,13 @@ export class VaultPage {
             INTERVIEW_FIXTURE.repairOptions.insert_opening,
             INTERVIEW_FIXTURE.repairOptions.insert_bridge,
             INTERVIEW_FIXTURE.repairOptions.hold_teaser,
-          ].map((r) => ({ id: r.id, label: r.label, summary: r.summary }))
+          ].map((r) => ({ id: r.id, label: r.label }))
         : [],
     };
   }
 
   async setSentenceWithdrawal(args = {}) {
+    if (this.localEditor?.active) return localOnly;
     await this.ensureMasterLoaded();
     const cue = INTERVIEW_FIXTURE.cues.find((c) => c.id === args.cueId);
     if (!cue) {
@@ -421,7 +509,8 @@ export class VaultPage {
     }
     this.sealedPackage = null;
     this.version += 1;
-    await this.recomputeRedactions();
+    this.saveDraft();
+    if (!await this.recomputeRedactions()) return { ok: false, reason: "A newer edit replaced this one." };
 
     const state = this.getState();
     this.setFeedback(
@@ -433,6 +522,7 @@ export class VaultPage {
     return {
       ok: true,
       cueId: cue.id,
+      cue: this.toolCue(cue),
       withdrawn: args.withdrawn,
       purposes,
       version: this.version,
@@ -443,6 +533,7 @@ export class VaultPage {
   }
 
   async applyRepair(repairId) {
+    if (this.localEditor?.active) return localOnly;
     await this.ensureMasterLoaded();
     if (!Object.hasOwn(INTERVIEW_FIXTURE.repairOptions, repairId)) {
       return {
@@ -454,7 +545,8 @@ export class VaultPage {
     this.selectedRepairId = repairId;
     this.sealedPackage = null;
     this.version += 1;
-    await this.recomputeRedactions();
+    this.saveDraft();
+    if (!await this.recomputeRedactions()) return { ok: false, reason: "A newer edit replaced this one." };
 
     const opt = INTERVIEW_FIXTURE.repairOptions[repairId];
     const state = this.getState();
@@ -472,6 +564,7 @@ export class VaultPage {
   }
 
   checkReleasePackage(args = {}) {
+    if (this.localEditor?.active) return localOnly;
     if (!args || typeof args !== "object") {
       return { ok: false, reason: "Missing release package arguments." };
     }
@@ -618,12 +711,13 @@ export class VaultPage {
    * Always asks explicit visitor consent BEFORE touching Origin B.
    */
   async fetchLiveStudioCutsViaCustoms() {
+    if (this.localEditor?.active) return localOnly;
     await this.initWitness();
     const approved = await this.openConsentDialog({
       title: "Ask Harborlight Radio for its edits?",
       origin: SITE_CONFIG.peerOrigin,
       network: SITE_CONFIG.peerNetworkUrl,
-      purpose: "Agent Customs will check the studio before requesting its current edit list and broadcast rules.",
+      purpose: "We’ll verify the studio before requesting its edit list and broadcast rules.",
       outboundPayload: JSON.stringify({ edition: "all" }),
       stayedLocal: "Your recording, archive ID, private notes and keys",
     });
@@ -635,18 +729,19 @@ export class VaultPage {
         consent: "denied",
         contactedOrigin: SITE_CONFIG.peerOrigin,
         network: SITE_CONFIG.peerNetworkUrl,
-        summary: "Narrator declined cross-origin bridge read; 0 bytes sent to Origin B.",
+        summary: "Narrator declined the request. Nothing was sent to the studio.",
       });
       this.setFeedback("You declined. We didn’t contact Harborlight Radio.", "warn");
       return { ok: false, declined: true };
     }
 
-    if (!this.customsGuard) {
-      this.setFeedback("Agent Customs is starting. Try again in a moment.", "warn");
-      return { ok: false, reason: "Agent Customs guard not initialized yet." };
-    }
-
     try {
+      if (typeof window !== "undefined") {
+        // The tape module can be interactive while the separate site entry is still loading.
+        if (!window.__otsCustomsReady) await import("../site.js");
+        await window.__otsCustomsReady;
+      }
+      if (!this.customsGuard) throw new Error("Partner verification is unavailable.");
       const { ActionBridgeClient } = await import("../runtime/action-transport.js");
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(new Error("Partner read timed out (15 s)")), 15000);
@@ -676,8 +771,10 @@ export class VaultPage {
           cuts: plan.cuts,
         };
         this.peerSource = "live_origin_b";
+        this.restoredPeer = false;
         this.sealedPackage = null;
         this.version += 1;
+        this.saveDraft();
         await this.recomputeRedactions();
 
         await this.witness.recordObservation({
@@ -695,7 +792,7 @@ export class VaultPage {
         });
 
         this.setFeedback(
-          "Agent Customs cleared Harborlight Radio. Its edit list confirms that both the documentary and the trailer use Sentence 3.",
+          "Harborlight Radio verified. Both the documentary and the trailer use Sentence 3.",
           "ok",
         );
         return { ok: true, plan, terms };
@@ -717,6 +814,7 @@ export class VaultPage {
    * Step 3: Deliver the sealed release package to Origin B via oaw-write-witness + top-level handoff.
    */
   async deliverSealedPackageToStudio() {
+    if (this.localEditor?.active) return localOnly;
     await this.initWitness();
     const snap = this.witness.getSnapshot();
     const locked = snap.intents.find((i) => i.state === "unknown");
@@ -954,7 +1052,7 @@ export class VaultPage {
       this.stopPreview = this.previewCue = null;
       if (cue === cue3 && preview) {
         preview.classList.remove("playing");
-        preview.textContent = "▶ Hear Sentence 3 (5.9 s)";
+        preview.textContent = "▶ Hear Sentence 3";
       }
     };
     this.stopPreview = () => {
@@ -1006,9 +1104,25 @@ export class VaultPage {
       const peak = Math.max(1, ...levels);
       this.tapeLevels = levels.map(value => value / peak);
     }
-    for (const cut of this.peerCutsMeta.cuts) {
-      const id = cut.cutId === "radio_feature" ? "feature-preview" : "trailer-preview";
-      const canvas = document.getElementById(id);
+    const tracks = [{ id: "original", length: total, spans: [{ sourceStartSample: 0, sourceEndSample: total }] }];
+    for (const plan of this.peerCutsMeta.cuts) {
+      const cut = this.redactionResult.cuts.find(c => c.cutId === plan.cutId);
+      tracks.push({
+        id: plan.cutId === "radio_feature" ? "feature" : "trailer",
+        length: plan.clips.reduce((n, clip) => n + clip.endSample - clip.startSample, 0),
+        spans: cut?.outputSegments ?? [], cut,
+      });
+    }
+    for (const { id, length, spans, cut } of tracks) {
+      const label = document.getElementById(id + "-time");
+      const before = (length / SAMPLE_RATE).toFixed(1) + " s";
+      const changed = cut && (cut.keptSamples !== length || cut.excisedSamples);
+      const short = cut && !cut.durationConstraintMet;
+      label.classList.toggle("short", Boolean(short));
+      const decimals = id === "trailer" && this.selectedRepairId !== "none" ? 2 : 1;
+      label.textContent = id !== "original" && !cut ? "On hold" :
+        before + (changed ? " → " + cut.outputDurationSec.toFixed(decimals) + " s" : "") + (short ? " ⚠ TOO SHORT" : "");
+      const canvas = document.getElementById(id + "-preview");
       if (!canvas) continue;
       const { width, height } = canvas;
       const ctx = canvas.getContext("2d");
@@ -1021,7 +1135,7 @@ export class VaultPage {
       for (const x of [start, end]) ctx.fillRect(x, 0, 2, height);
       for (let i = 0; i < bars; i++) {
         const sample = total * (i + .5) / bars;
-        const used = cut.clips.some(clip => sample >= clip.startSample && sample < clip.endSample);
+        const used = spans.some(span => sample >= span.sourceStartSample && sample < span.sourceEndSample);
         const shared = sample >= cue3.startSample && sample < cue3.endSample;
         ctx.fillStyle = !used ? "#526a70" : shared ? "#ff8a76" : "#72e0cf";
         const bar = used ? Math.max(5, this.tapeLevels[i] * height * .96) : 3;
@@ -1040,9 +1154,11 @@ export class VaultPage {
     ctx.fillStyle = "#101820";
     ctx.fillRect(0, 0, w, h);
 
-    const total = this.masterWav.sampleCount;
-    const teaserCut = this.peerCutsMeta.cuts.find((c) => c.cutId === "promo_teaser");
-    const withdrawnIntervals = this.getWithdrawnIntervalsArray();
+    const local = this.localEditor?.active ? this.localEditor : null;
+    const total = local ? local.recording.masterWav.sampleCount : this.masterWav.sampleCount;
+    const teaserCut = local ? local.plans?.[1] : this.peerCutsMeta.cuts.find(c => c.cutId === "promo_teaser");
+    const withdrawnIntervals = local ? [...local.spans.values()] : this.getWithdrawnIntervalsArray();
+    const peaks = local ? local.recording.peaks : this.masterPeaks;
 
     // Highlight teaser-reused spans and withdrawn spans
     if (teaserCut) {
@@ -1061,15 +1177,25 @@ export class VaultPage {
     }
 
     // Draw PCM peak bars
-    const n = this.masterPeaks.length;
+    const n = peaks.length;
     const barW = w / n;
     for (let i = 0; i < n; i += 1) {
       const samplePos = (i / n) * total;
       const isWithdrawn = withdrawnIntervals.some((wd) => samplePos >= wd.startSample && samplePos < wd.endSample);
       const isTeaser = teaserCut?.clips.some((cl) => samplePos >= cl.startSample && samplePos < cl.endSample);
       ctx.fillStyle = isWithdrawn ? "#ff7b66" : isTeaser ? "#f0aa4f" : "#72e0cf";
-      const barH = Math.max(3, this.masterPeaks[i] * (h - 16));
+      const barH = Math.max(3, peaks[i] * (h - 16));
       ctx.fillRect(i * barW, (h - barH) / 2, Math.max(1.5, barW - 1), barH);
+    }
+    if (local?.selection) {
+      const { startSample, endSample } = local.selection;
+      const x = startSample * w / total;
+      const width = (endSample - startSample) * w / total;
+      ctx.fillStyle = "#fff5";
+      ctx.fillRect(x, 0, width, h);
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, 1, width, h - 2);
     }
   }
 
@@ -1092,13 +1218,13 @@ export class VaultPage {
   }
 
   renderAll() {
-    if (typeof document === "undefined") return;
+    if (typeof document === "undefined" || this.localEditor?.active || !this.redactionResult) return;
     const verPill = document.querySelector("#vault-version-pill");
     if (verPill) verPill.textContent = `Version ${this.version}`;
     const srcPill = document.querySelector("#peer-source-pill");
     if (srcPill) {
       srcPill.textContent = this.peerSource === "live_origin_b"
-        ? `Live studio list · Rev ${this.peerCutsMeta.revision}`
+        ? `${this.restoredPeer ? "Saved" : "Live"} studio list · Rev ${this.peerCutsMeta.revision}`
         : "Local preview";
       srcPill.className = this.peerSource === "live_origin_b" ? "pill pill-teal" : "pill";
     }
@@ -1106,12 +1232,22 @@ export class VaultPage {
     const live = this.peerSource === "live_origin_b";
     const pulled = this.withdrawals.get("cue-3");
     const both = pulled?.has("radio_documentary") && pulled.has("promo_teaser");
+    const heroPull = document.querySelector("#hero-pull-btn");
+    heroPull.textContent = both ? "↶ Restore Sentence 3" : "✂ Pull Sentence 3 now";
+    heroPull.setAttribute("aria-pressed", String(Boolean(both)));
+    const repairLink = document.querySelector("#hero-repair-link");
+    const trailer = this.redactionResult.cuts.find(c => c.cutId === "promo_teaser");
+    repairLink.hidden = !trailer || trailer.durationConstraintMet;
+    document.querySelector("#hero-note").textContent = both
+      ? "Sentence 3 remains on the original tape only."
+      : "Coral marks Sentence 3 wherever it can still be heard.";
     document.querySelector("#step-fetch-peer-btn")?.classList.toggle("done", live);
     document.querySelector("#step-fetch-sub").textContent = live
-      ? "✓ Live list verified · Sentence 3 appears twice" : "Asks permission · checked by Agent Customs";
+      ? this.restoredPeer ? "Saved list · Check for changes" : "✓ Live list verified · Sentence 3 appears twice"
+      : "Verifies the studio before contact";
     const pull = document.querySelector("#step-withdraw-cue3-btn");
     pull.classList.toggle("done", Boolean(both));
-    pull.querySelector(".tour-step-num").textContent = both ? "2 · Restore Sentence 3" : "2 · Pull Sentence 3 (“Tom’s flat”)";
+    pull.querySelector(".tour-step-num").textContent = both ? "2 · Restore Sentence 3" : "2 · Pull Sentence 3";
     pull.querySelector(".tour-step-label").textContent = both ? "Put it back in both edits" : "Cut from documentary & trailer";
     document.querySelector("#step-withdraw-sub").textContent = both
       ? "✓ Removed from both files" : "Removes those seconds from both files";
@@ -1309,7 +1445,7 @@ export class VaultPage {
     }
   }
 
-  renderDerivativeCuts() {
+  renderDerivativeCuts(result = this.redactionResult) {
     for (const url of this.audioUrls) {
       try { URL.revokeObjectURL(url); } catch { /* ignore */ }
     }
@@ -1317,16 +1453,21 @@ export class VaultPage {
 
     const grid = document.querySelector("#cuts-grid");
     const aggPill = document.querySelector("#aggregate-excised-pill");
-    if (!grid || !this.redactionResult) return;
+    if (!grid || !result) {
+      grid?.replaceChildren();
+      if (aggPill) aggPill.textContent = "Rebuilding edits…";
+      return;
+    }
+    const local = this.localEditor?.active;
 
-    const sum = this.redactionResult.summary;
+    const sum = result.summary;
     if (aggPill) {
       aggPill.textContent = `${sum.totalExcisedSec.toFixed(2)} s removed · ${sum.totalSurvivingForbiddenSamples} private samples left`;
       aggPill.className = sum.totalExcisedSamples > 0 ? "pill pill-teal" : "pill";
     }
 
     grid.replaceChildren();
-    for (const cut of this.redactionResult.cuts) {
+    for (const cut of result.cuts) {
       const card = document.createElement("article");
       card.className = `cut-panel${!cut.durationConstraintMet ? " needs-repair" : " cleared"}`;
 
@@ -1336,7 +1477,7 @@ export class VaultPage {
       h3.textContent = cutName(cut);
       const badge = document.createElement("span");
       badge.className = cut.durationConstraintMet ? "pill pill-teal" : "pill pill-vermilion";
-      badge.textContent = cut.durationConstraintMet ? "Fits broadcast slot" : "Too short";
+      badge.textContent = local ? "Local only" : cut.durationConstraintMet ? "Fits broadcast slot" : "Too short";
       head.append(h3, badge);
 
       const stats = document.createElement("div");
@@ -1362,6 +1503,13 @@ export class VaultPage {
         stats.append(chip);
       }
 
+      if (!cut.keptSamples) {
+        const empty = document.createElement("p");
+        empty.textContent = "All audio is private. Restore a span to enable playback and downloads.";
+        card.append(head, stats, empty);
+        grid.append(card);
+        continue;
+      }
       const miniCanvas = document.createElement("canvas");
       miniCanvas.className = "mini-wave";
       miniCanvas.width = 520;
@@ -1387,7 +1535,7 @@ export class VaultPage {
       dlWav.className = "btn btn-secondary btn-sm";
       dlWav.href = wavUrl;
       dlWav.download = `${cut.cutId}-cleared.wav`;
-      dlWav.textContent = "Download WAV";
+      dlWav.textContent = "Download Cleared WAV";
 
       const vttBlob = new Blob([cut.vttText], { type: "text/vtt" });
       const vttUrl = URL.createObjectURL(vttBlob);
@@ -1396,7 +1544,7 @@ export class VaultPage {
       dlVtt.className = "btn btn-secondary btn-sm";
       dlVtt.href = vttUrl;
       dlVtt.download = `${cut.cutId}-cleared.vtt`;
-      dlVtt.textContent = "Captions (VTT)";
+      dlVtt.textContent = "Download Remapped VTT";
       dlRow.append(dlWav, dlVtt);
 
       const pre = document.createElement("pre");
@@ -1411,7 +1559,7 @@ export class VaultPage {
       grid.append(card);
     }
 
-    if (this.selectedRepairId === "hold_teaser") {
+    if (!local && this.selectedRepairId === "hold_teaser") {
       const held = document.createElement("article");
       held.className = "cut-panel held";
       const h3 = document.createElement("h3");
@@ -1477,7 +1625,7 @@ export class VaultPage {
 
   async reviewDelivery() {
     const result = await this.deliverSealedPackageToStudio();
-    if (result.ok === false && this.redactionResult.summary.brokenDurationCuts.length) {
+    if (result.ok === false && this.redactionResult?.summary.brokenDurationCuts.length) {
       document.querySelector("#repair-studio-panel").scrollIntoView();
       return;
     }
@@ -1526,7 +1674,17 @@ export class VaultPage {
       }
     }, true);
 
+    const masterPlayer = document.querySelector("#master-audio-player");
+    const timelines = document.querySelector(".timelines");
+    masterPlayer.addEventListener("timeupdate", () => {
+      const progress = masterPlayer.currentTime / this.masterWav.durationSec;
+      timelines.style.setProperty("--position", (progress * 100) + "%");
+    });
+    masterPlayer.addEventListener("playing", () => timelines.classList.toggle("playing", !this.localEditor?.active));
+    masterPlayer.addEventListener("pause", () => timelines.classList.remove("playing"));
+
     const fetchButton = document.querySelector("#step-fetch-peer-btn");
+    fetchButton.disabled = false;
     fetchButton.addEventListener("click", async () => {
       fetchButton.disabled = true;
       const sub = document.querySelector("#step-fetch-sub");
@@ -1540,7 +1698,9 @@ export class VaultPage {
       }
     });
 
-    document.querySelector("#step-withdraw-cue3-btn")?.addEventListener("click", async () => {
+    const heroPull = document.querySelector("#hero-pull-btn");
+    heroPull.disabled = false;
+    const toggleSentence = async event => {
       const pulled = this.withdrawals.get("cue-3");
       const already = pulled?.has("radio_documentary") && pulled.has("promo_teaser");
       await this.setSentenceWithdrawal({
@@ -1548,12 +1708,14 @@ export class VaultPage {
         withdrawn: !already,
         purposes: ["radio_documentary", "promo_teaser"],
       });
-      if (!already) {
+      if (!already && event.target.closest("#step-withdraw-cue3-btn")) {
         const panel = document.querySelector("#repair-studio-panel");
         panel.focus({ preventScroll: true });
         panel.scrollIntoView();
       }
-    });
+    };
+    heroPull.addEventListener("click", toggleSentence);
+    document.querySelector("#step-withdraw-cue3-btn").addEventListener("click", toggleSentence);
 
     document.querySelector("#step-handoff-btn")?.addEventListener("click", async () => {
       if (document.querySelector("#handoff-section").classList.contains("locked")) {
@@ -1564,12 +1726,8 @@ export class VaultPage {
     });
 
     document.querySelector("#reset-vault-btn")?.addEventListener("click", async () => {
-      this.withdrawals.clear();
-      this.selectedRepairId = "none";
-      this.sealedPackage = null;
-      this.version += 1;
-      await this.recomputeRedactions();
-      this.setFeedback("Original edits restored. You can choose new sentences to keep private.", "ok");
+      if (this.localEditor.active) await this.localEditor.reset();
+      else await this.resetEdits();
     });
 
     document.querySelector("#seal-package-btn")?.addEventListener("click", async () => {
@@ -1593,16 +1751,7 @@ export class VaultPage {
       void this.renderBenchmarkSuite();
     });
 
-    // Click waveform canvas to seek master audio
-    document.querySelector("#master-waveform")?.addEventListener("click", (ev) => {
-      const player = document.querySelector("#master-audio-player");
-      if (!player || !this.masterWav) return;
-      const rect = ev.currentTarget.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-      this.stopPreview?.();
-      player.currentTime = ratio * this.masterWav.durationSec;
-      void player.play();
-    });
+    this.localEditor = new LocalEditor(this);
   }
 }
 

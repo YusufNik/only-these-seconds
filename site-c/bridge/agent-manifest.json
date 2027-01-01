@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "northquay_syndicate"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

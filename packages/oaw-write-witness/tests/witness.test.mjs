@@ -93,6 +93,37 @@ test('provider keys are absent from persisted observations and public proofs rej
   await assert.rejects(w.propose(spec({ publicArgs: { idempotencyKey: 'raw' } })));
 });
 
+test('attachment write failure rolls back receipt, counters, version and media together', async () => {
+  const memoryScope = new Map();
+  const ledger = createOwnerLedger(id(), { backend: 'memory', memoryScope });
+  const input = request({ injectDropReply: true, attachment: {
+    // The storage clone of the final put fails after the other writes were queued.
+    get cuts() { throw new DOMException('Full disk', 'QuotaExceededError'); }
+  } });
+  await assert.rejects(ledger.accept(input), { name: 'QuotaExceededError' });
+  assert.equal((await ledger.lookup(input)).found, false);
+  const stats = await ledger.getStats();
+  assert.equal(stats.mutationCount, 0);
+  assert.deepEqual(stats.versions, {});
+  assert.deepEqual(stats.records, []);
+  assert.equal(memoryScope.values().next().value.get('attempts').size, 0);
+});
+
+test('lost acknowledgement commits media once and replay never replaces it or echoes bytes', async () => {
+  const ns = id();
+  const attachment = { cuts: [{ wavBytes: new Uint8Array([1, 2, 3]), vttText: 'WEBVTT' }] };
+  const input = request({ attachment, injectDropReply: true });
+  await assert.rejects(createOwnerLedger(ns).accept(input), LostAcknowledgementError);
+  const reopened = createOwnerLedger(ns);
+  const replay = await reopened.accept({ ...input, attachment: { cuts: [] } });
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.record.attachment, undefined);
+  assert.equal(await verifyOwnerSignature((await reopened.lookup(input)).receipt), true);
+  const stats = await reopened.getStats();
+  assert.equal(stats.mutationCount, 1);
+  assert.deepEqual(stats.records[0].attachment, attachment);
+});
+
 test('owner signing identity persists, cannot be substituted and binds every field', async () => {
   const ns = id(), a = createOwnerLedger(ns), b = createOwnerLedger(ns);
   const [s1, s2] = await Promise.all([a.getStats(), b.getStats()]);
