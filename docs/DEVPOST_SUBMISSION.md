@@ -1,48 +1,38 @@
-# Devpost Submission Kit — Only These Seconds + OAW Write Witness (V3 Championship Release)
+# Devpost Submission Kit — Only These Seconds (V4)
 
-**Challenge:** Cognizant Open Agentic Web Challenge (Deadline: Mon 11 Jan 2027 16:00 UTC)  
-**License:** Apache-2.0 · £0.00 Hosting · £0.00 Publisher Inference  
-**Live Origin A (Narrator Vault):** `https://only-these-seconds.web.app/`  
-**Live Origin B (Harborlight Community Radio Studio):** `https://yusufnik.github.io/only-these-seconds/`  
-**Live Origin C (Northquay Podcast Syndicate):** `https://northquay-podcast.firebaseapp.com/`  
-**Standalone OAW Write Witness Crash & Booking Lab:** `https://only-these-seconds.web.app/witness-lab/`  
-**GitHub Repository:** `https://github.com/YusufNik/only-these-seconds`  
-**Empirical Evaluation Paper:** [`docs/BENCHMARK_PAPER.md`](BENCHMARK_PAPER.md) (10,000 EDL fuzz · 1,000 fault trials · 480-site read-only OAW directory survey)  
-**Official Directory & Discovery:** Merged in `cognizant-ai-labs/agentic-web/docs/agentic_websites.md` · Registered on **NANDA Index** (`only-these-seconds-narrator-vault`, `harborlight-community-radio-studio`, `northquay-podcast-syndicate`)
+**Project Name:** Only These Seconds  
+**Tagline (<= 200 chars):** Underline the words that must stay together, and every participating editor gets the whole quote — or none of it. Runs across 3 origins + live Cutline interop + reload-safe write recovery.
 
-> **Important Devpost Rules Reminder:**
-> 1. **Human Narration Required:** Upload your final **1080p60** video with **your own human voice** to **public YouTube** (under 2 minutes). See [`docs/VOICEOVER_TELEPROMPTER.md`](VOICEOVER_TELEPROMPTER.md) for the exact 184-word script and 1-command `mix_my_voice.py` RTX 3050 mastering workflow.
-> 2. **Entrant-Written Text:** Personalize the Devpost project description below in your own words before clicking Submit.
+**Try It Out Links:**
+1. **Main Entry (Contributor Vault):** `https://only-these-seconds.web.app/`
+2. **Partner 1 (Harborlight Community Radio):** `https://yusufnik.github.io/only-these-seconds/`
+3. **Partner 2 (Northquay Podcast Syndicate):** `https://northquay-podcast.firebaseapp.com/`
+4. **Standalone Community Crash Lab (`oaw-write-witness`):** `https://only-these-seconds.web.app/witness-lab/`
+5. **Open-Source Repository (Apache-2.0):** `https://github.com/YusufNik/only-these-seconds`
+
+**Built With:** `open-agentic-web`, `neuro-san`, `cruse`, `mozilla-otari`, `javascript`, `web-audio-api`, `web-crypto`, `indexeddb`, `firebase-hosting`, `github-pages`, `cloud-run`, `node.js`
 
 ---
 
-## 1. Key Facts & Highlights to Include in Your Own Words
+## Key Points to Put in Your Own Words on Devpost
 
-- **Project Title:** Only These Seconds (+ OAW Write Witness)
-- **Tagline (<= 100 chars):** Federated multi-publisher audio consent across 3 origins + reload-safe OAW write locks
-- **Built With:** `open-agentic-web`, `neuro-san`, `cruse`, `mozilla-otari`, `web-audio-api`, `web-crypto`, `indexeddb`, `web-components`, `firebase-hosting`, `github-pages`, `github-actions`, `sarif`
+### Inspiration
+*"I do **not** support closing our school."* Remove **210 milliseconds** — the single word **"not"** — and the exact same recording says *"I do support closing our school."* Ordinary audio tools work for the editor, not the person being quoted. On the Open Agentic Web, a speaker's browser can keep the original recording local, inspect every participating editor's proposed cut plan before approving delivery, block any edit that splits a protected sentence, collaborate with another team's agent to trim only the silences instead, and verify cryptographically that each publisher saved exactly one copy of what was approved.
 
-### Core Story & Technical Proof Points
-1. **Unforgettable Real-World Problem (Oral History Association Ethics):** *"I gave them my story. I didn't give them my brother's."* Original 48 kHz recordings and sensitive transcript passages never leave the narrator's browser (even agent tool calls mask sensitive text locally).
-2. **Real Bring-Your-Own-Audio Utility (`0` HTTP requests):** Any visitor can import their own WAV/MP3/M4A/OGG/WebM recording (+ optional `.vtt`/`.srt`), drag-select any sensitive span directly on the waveform, verify zero uploads, and download clean metadata-stripped WAV + remapped WebVTT locally.
-3. **True Three-Origin Federation Across 3 Distinct Domains (`web.app` ↔ `github.io` ↔ `firebaseapp.com`):**
-   - **Origin A (`only-these-seconds.web.app`):** 2-agent Neuro SAN vault (`narrator_concierge` + `rights_conflict_specialist`).
-   - **Origin B (`yusufnik.github.io/only-these-seconds`):** Harborlight Radio (Documentary `26.72 s → 20.78 s`, Promo Trailer `10.83 s → 4.88 s`, repaired to `11.04 s` with Sentence 1) + single-transaction atomic receipt & WAV commit (`QuotaExceededError` rolls back cleanly to `0` receipts, `0` mutations).
-   - **Origin C (`northquay-podcast.firebaseapp.com`):** Northquay Podcast Syndicate (Podcast Chapter `14.96 s → 9.02 s`, **conflicting exclusivity rule `NQ-POLICY-2026-v2` forbidding Sentence 1**, requiring Sentence 5 `13.90 s` instead, plus **live Revision 2 → Revision 3 switch** refusing stale Rev 2 approvals with signed receipts).
-4. **Standalone Reusable Ecosystem Package (`packages/oaw-write-witness/`):**
-   - Browser ES module + `<oaw-write-witness>` Shadow DOM Web Component, Node 22+ CLI (`oaw-write-witness check --strict --sarif` + `deck`), GitHub Action (`action.yml`), and live standalone Room-Booking Crash Lab (`/witness-lab/`).
-5. **Reproducible Empirical Proof (`docs/BENCHMARK_PAPER.md`):**
-   - **10,000 / 10,000** randomized PCM/EDL fuzz cases passed (`952 MB` exported WAV verified, `0` leaked samples, `2,000/2,000` adversarial EDLs blocked vs. `71.81%` leakage on naive baseline).
-   - **1,000 / 1,000** randomized WebCrypto ECDSA P-256 fault trials passed (`0` duplicate mutations, `0` orphaned receipts, `0` false unlocks vs. `16.3%` naive retry & `32.7%` client-only lock).
-   - **480-site read-only public OAW directory survey:** `77.8%` (`252/324`) of write-capable public sites lack declared idempotency/versioning; `86.1%` lack signed receipts.
-6. **Verified Live Security & Conformance Across All 3 Origins:**
-   - Official Stage 1 Conformance (`check_site.mjs`): **PASS** on Origins A, B, and C (`check_partner.mjs` **OK** on A→B and A→C).
-   - AgentGuard (`--depth 1 --policy strict --min-score 95 --redteam`): **100 (A+) Effective & 6/6 Red-Team & ALLOW** on all 3 live origins.
-   - Agent Customs `--strict`: **CLEARED** (`16/16`, `15/15`, `15/15`) on all 3 live origins.
-   - OAW Write Witness CLI `--strict`: **CLEARED (`8/8`)** on all 3 live origins + **11/11** fault deck + **54/54** Node tests.
+### What It Does (3 Plain Steps, Zero Jargon)
+1. **What I said (stays in your browser):** Hear *"I do **not** support closing our school."* side-by-side with the 210 ms missing-word cut. Underline any sentence to **Keep whole** (must appear as one intact, bit-identical interval or be omitted entirely) or **Cut out** (physically removed from exported WAV bytes with zero hidden file tags). Also works on **any local WAV/MP3/M4A/OGG/WebM recording** you drop in (`0` uploads).
+2. **Who wants to use it? (3 independent origins + live external Connections Map interop):**
+   - **Harborlight Community Radio** (`yusufnik.github.io/only-these-seconds`, 5-second slot) proposes a draft that drops `"not"` → **Blocked locally in code**.
+   - **Northquay Podcast Syndicate** (`northquay-podcast.firebaseapp.com`, 8-second chapter) fits whole at Revision 2 — and switching it live to **Revision 3** adds a 4.5-second headline clip that splits the quote and cryptographically refuses stale Revision 2 approvals.
+   - **Real cross-team interop with [Cutline](https://creator-studio-pi-three.vercel.app/) & [Agent Customs](https://montbaga.github.io/agent-customs/):** With visitor consent, the browser sends **only numeric line timings** (`{duration_seconds: 8.0, lines: [{start: 1.5, end: 3.8}, {start: 6.5, end: 7.75}]}` — zero words, zero audio) to Cutline's live `suggest_trims` bridge. Cutline trims `3.90 s` of pauses, our engine rebuilds the **4.10-second** radio clip locally, re-verifies every PCM sample of `"I do not support closing our school."`, and Harborlight flips to **Ready**.
+3. **What did they actually receive? (Reusable `oaw-write-witness` recovery):**
+   - Approve delivery in each publisher's own top-level window (`handoff.html`).
+   - Toggle **"Simulate lost reply"** and press **F5** to reload. Send stays locked across reloads; one read-only status check verifies the publisher's ECDSA P-256 signed receipt (`1 saved · 0 duplicates`).
 
----
+### Community Building Blocks Shared Back (Potential Impact)
+1. **`oaw-write-witness` (`packages/oaw-write-witness/`, Apache-2.0):** Zero-dependency browser ES module, `<oaw-write-witness>` Web Component, Node 22+ CLI (`check --strict --sarif` + `deck`), GitHub Action (`action.yml`), and standalone Room-Booking Crash Lab (`/witness-lab/`).
+2. **Reciprocal Stateless Public Bridge (`check_quote_plan`, `callerOrigins: ["*"]`):** Any agentic website can call `https://only-these-seconds.web.app/narrator_vault` to verify whether proposed edit intervals preserve protected quotes (`intact` / `omitted` / `split`) without seeing any audio.
+3. **Reproducible Benchmarks (`docs/BENCHMARK_PAPER.md`):** 10,000/10,000 privacy & 10,000/10,000 protected-quote adversarial trials (`1.21 GB` WAV verified, `0` leaked samples vs. `73.22%` naive leakage); 1,000/1,000 real-baseline fault trials (`163` naive / `327` client-only / `1,000` Write Witness); 480-site ecosystem survey (`77.8%` lack idempotency, `86.1%` lack signed receipts); 93/93 automated tests.
 
-## 2. Mozilla Otari Feedback Note (Observed Live on `only-these-seconds.web.app` — Required Devpost Field)
-
-> Integrating Hosted Otari (`https://api.otari.ai/api/v1`, `alibaba/qwen3.8-flash`, and one-click **Connect with Otari** PKCE OAuth) into our static multi-origin Neuro SAN sites worked cleanly over CORS with zero backend proxy, respected our visitor-chosen `$1` budget cap, and executed live cross-origin tool calls plus CRUSE cards reliably. **Concrete improvement:** adding least-privilege OAuth `scope` narrowing (e.g. `scope=models:invoke`) so static browser-only sites do not have to request workspace-wide *"Run code in the sandbox"* and *"Call MCP tools"* permissions on the Otari consent screen — plus automatic US/EU region discovery so static pages need a single *"Connect with Otari"* button instead of two regional buttons — would materially strengthen visitor trust and zero-copy onboarding.
+### Mozilla Otari Feedback Note (Required Devpost Field)
+> Integrating Mozilla Otari (`alibaba/qwen3.8-flash` via both our capped publisher-funded Cloud Run proxy and direct browser **Connect with Otari** PKCE OAuth) ran our multi-origin Neuro SAN tool calls and CRUSE cards reliably. **Concrete improvement:** adding least-privilege OAuth `scope` narrowing (e.g. `scope=models:invoke` instead of workspace-wide sandbox/MCP scopes on the consent screen) plus automatic US/EU region routing so static sites need only a single "Connect with Otari" button would make visitor onboarding smoother and easier to trust.

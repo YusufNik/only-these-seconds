@@ -5,13 +5,13 @@
 #   node ../agentic-web/skills/agentify-website/scripts/build_network.mjs harborlight_studio.hocon --manifest agent-manifest.json
 {
     "metadata": {
-        "description": "Inspect Harborlight Community Radio's 48 kHz edit decision lists, broadcast release terms, slot duration rules, and studio edition compliance.",
+        "description": "Inspect Harborlight Radio’s 5-second school vote bulletin, the missing word in its draft, exact 48 kHz sample ranges and release terms.",
         "sample_queries": [
-            "Which cuts reuse clips from the Mill Street 1998 interview, and what are their exact sample ranges?",
-            "What are Harborlight Studio's broadcast release terms and duration limits for the promo teaser?",
-            "Select the promo_teaser edition draft and check its broadcast slot constraints.",
-            "Record studio compliance acceptance for edition season4-ep07-mill-street at the current revision.",
-            "Can you edit the narrator's raw master recording or store their private archive rationale?"
+            "Which word did the school vote bulletin cut, and at what sample numbers?",
+            "Can both sentences fit the five-second radio slot?",
+            "Select radio_bulletin and check its running time.",
+            "What credit does this bulletin need?",
+            "Record a compliance note for harborlight-school-vote at the current revision."
         ]
     },
 
@@ -81,11 +81,12 @@ Do not ask the visitor to confirm studio acceptance in chat or with a confirm co
                 }
             },
             "instructions": """
-You are the studio assistant for {site_name}. You help radio producers and external narrator archives inspect 48 kHz clip placements, broadcast slot duration constraints, and release terms for the Mill Street 1998 documentary feature and promo teaser.
+You are the studio assistant for {site_name}. You help radio producers and external narrator archives inspect 48 kHz clip placements, broadcast slot duration constraints, and release terms for the school vote radio bulletin.
 {grounding_rules}
 {result_rules}
 How to work:
 - Always read live cut plans with website_get_cut_plan and studio terms with website_get_release_terms before citing clip sample ranges, durations, revision numbers, or slot rules.
+- Distinguish slot length from quotation integrity. Report the draft gap and the pause-only repair from the cut plan and terms. A desk note cannot save or clear an audio file.
 - When another site's assistant asks about cut placements or release terms, answer strictly from website_get_cut_plan and website_get_release_terms; do not delegate to edition_compliance_specialist for read-only partner inquiries.
 - To record an irreversible local studio compliance sign-off on this page, delegate to edition_compliance_specialist with the editionId, producerNote, and requested action. Do not attempt to record compliance yourself.
 {cruse_rules}
@@ -134,6 +135,11 @@ How to work:
 - Reply in short plain text with the recorded sign-off ID, revision, and termsVersion, or why nothing changed.
 Do not call render_cruse.
 """,
+            "allow": {
+                "to_upstream": { "sly_data": [] },
+                "to_downstream": { "sly_data": [] },
+                "from_downstream": { "sly_data": [] }
+            },
             "tools": [
                 "website_get_cut_plan",
                 "website_get_release_terms",

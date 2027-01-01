@@ -6,7 +6,7 @@ import { StudioApp } from "./js/studio-page.js";
 import { installCustomsGuard } from "./customs/guard.js";
 
 export class StudioAssistantMount {
-  static GREETING = "I can show you which clips the studio uses, check the timing and explain the release terms. I’ll ask before recording a sign-off.";
+  static GREETING = "I can show where the bulletin cuts “not” and check its five-second slot. I’ll ask before recording a sign-off.";
 
   static DIALOGS = {
     record_studio_acceptance: {

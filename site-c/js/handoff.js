@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Top-level delivery confirmation and read-only status check on Origin C (Northquay).
-// Speaks the same ots-handoff/v1 protocol as every other publisher the Narrator Vault uses.
+// Speaks the same ots-handoff/v1 protocol as every other publisher the Contributor Vault uses.
 //
 // Guarantees:
 //   - Accepts a MessagePort only from window.opener at SYNDICATE_CONFIG.callerOrigin.
@@ -13,20 +13,17 @@
 //     recover it with the read-only status check.
 
 import { SYNDICATE_CONFIG } from "./config.js";
-import { readLiveRevision, reviewDelivery, SYNDICATE_CATALOG } from "./syndicate-data.js";
-import { auditEditions, playableWav } from "./edition-audit.js";
+import { readLiveRevision, reviewDelivery, SYNDICATE_CATALOG, getSyndicatePlanSnapshot, withRevisionLock } from "./syndicate-data.js";
+import { auditEditions } from "./edition-audit.js";
 import { createOwnerLedger, LostAcknowledgementError } from "../witness/owner-adapter.mjs";
-import { domainHash } from "../witness/oaw-write-witness.mjs";
+import { verifyMedia } from "./delivery.js";
 
 const HANDOFF_PROTOCOL = "ots-handoff/v1";
 
-async function sha256HexBytes(data) {
-  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
+// The caller names its popups. Never let another publisher replace this pending review.
+window.name = "";
 
-const ledger = createOwnerLedger("northquay-syndicate-v1");
+const ledger = createOwnerLedger("northquay-syndicate-v4");
 const expectedCaller = new URL(SYNDICATE_CONFIG.callerOrigin).origin;
 const eyebrowEl = document.querySelector("#handoff-eyebrow");
 const titleEl = document.querySelector("#handoff-title");
@@ -75,16 +72,9 @@ function addLine(parent, label, value) {
   parent.append(row);
 }
 
-/** The delivery itself is damaged, so nothing in it can be trusted enough to sign for. */
-function refuseDamaged(code, message, reason) {
-  done = true;
-  titleEl.textContent = "Delivery refused";
-  showStatus(`${message} Nothing was saved.`, "err");
-  reply("studio_result", { payload: { status: "refused", code, reason } });
-}
-
-/** The delivery is intact but breaks Northquay's policy. Sign the refusal and close the attempt. */
-async function refusePolicy({ intentId, idempotencyKey }, verdict) {
+// Fence only the authenticated attempt identifiers. No unverified file or
+// payload is signed. A delayed retry cannot save a rejected attempt.
+async function refuseAttempt({ intentId, idempotencyKey }, verdict) {
   done = true;
   faultBox.hidden = true;
   actionsBar.hidden = true;
@@ -125,7 +115,7 @@ async function handleReconcile(envelope) {
     ? (res.status === "committed" ? "Already saved" : "Delivery declined")
     : "No matching edition found";
   showStatus(
-    res.found ? "Returning the signed receipt to the Narrator Vault."
+    res.found ? "Returning the signed receipt to the Contributor Vault."
       : "Send stays locked until Northquay can confirm what happened.",
     res.found ? "ok" : "warn",
   );
@@ -148,52 +138,16 @@ async function handleCommitReview(envelope) {
   bodyEl.replaceChildren();
 
   const { intentId, idempotencyKey, payloadDigest, resource, expectedVersion, publicPayload } = envelope;
-  const mediaCuts = Array.isArray(envelope.mediaCuts) ? envelope.mediaCuts : [];
-
-  if (await domainHash("args/v1", [publicPayload]) !== payloadDigest) {
-    refuseDamaged("PAYLOAD_MISMATCH", "The delivery details changed in transit.", "Received payload did not match SHA-256 commitment.");
+  const media = await verifyMedia(envelope);
+  if (!media.ok) {
+    await refuseAttempt({ intentId, idempotencyKey }, media);
     return;
   }
-  const cuts = publicPayload?.cuts;
-  if (!Array.isArray(cuts) || !cuts.length || new Set(cuts.map((c) => c.cutId)).size !== cuts.length) {
-    refuseDamaged("MISSING_MEDIA", "The delivery needs distinct audio cuts.", "Invalid cut list.");
-    return;
-  }
-
-  const verifiedMedia = [];
-  for (const cutMeta of cuts) {
-    const media = mediaCuts.find((m) => m.cutId === cutMeta.cutId);
-    const wavBytes = media?.wavBytes instanceof Uint8Array ? media.wavBytes : new Uint8Array(media?.wavBytes);
-    if (!playableWav(wavBytes, cutMeta.keptSamples) || typeof media?.vttText !== "string" || !media.vttText.startsWith("WEBVTT")) {
-      refuseDamaged("MISSING_MEDIA", "Audio or captions are missing or damaged.", `Invalid media for ${cutMeta.cutId}.`);
-      return;
-    }
-    const wavSha256 = await sha256HexBytes(wavBytes);
-    const vttSha256 = await sha256HexBytes(media.vttText);
-    if (wavSha256 !== cutMeta.wavSha256 || vttSha256 !== cutMeta.vttSha256) {
-      refuseDamaged("MEDIA_HASH_MISMATCH", "The audio or captions have changed.", `Hash mismatch on ${cutMeta.cutId}.`);
-      return;
-    }
-    if (new TextDecoder("latin1").decode(wavBytes.subarray(0, 4096)).includes("NR-4412")) {
-      refuseDamaged("PRIVACY_VIOLATION", "The file contains a private archive ID.", "Private metadata detected in WAV header.");
-      return;
-    }
-    verifiedMedia.push({
-      cutId: cutMeta.cutId,
-      title: cutMeta.title,
-      purpose: cutMeta.purpose,
-      outputDurationSec: Number((cutMeta.keptSamples / SYNDICATE_CATALOG.sampleRate).toFixed(2)),
-      wavSha256,
-      vttSha256,
-      wavBytes,
-      vttText: media.vttText,
-    });
-  }
-
+  const { verifiedMedia } = media;
   const live = readLiveRevision();
-  const verdict = reviewDelivery({ publicPayload, mediaCuts: verifiedMedia, liveRevision: live.revision });
+  const verdict = reviewDelivery({ publicPayload, liveRevision: live.revision });
   if (!verdict.ok) {
-    await refusePolicy({ intentId, idempotencyKey }, verdict);
+    await refuseAttempt({ intentId, idempotencyKey }, verdict);
     return;
   }
 
@@ -203,7 +157,8 @@ async function handleCommitReview(envelope) {
   addLine(summaryCard, "Verified sender", expectedCaller);
   addLine(summaryCard, "Approved for", `Revision ${live.revision} (live)`);
   addLine(summaryCard, "Credit", publicPayload.attribution || SYNDICATE_CATALOG.attributionRequired);
-  addLine(summaryCard, "Audio removed", `${((publicPayload.totalExcisedSamples || 0) / SYNDICATE_CATALOG.sampleRate).toFixed(2)} s across these cuts`);
+  const totalSamples = publicPayload.cuts.reduce((sum, cut) => sum + cut.keptSamples, 0);
+  addLine(summaryCard, "Running time", `${(totalSamples / SYNDICATE_CATALOG.sampleRate).toFixed(2)} s total`);
   if (expectedVersion !== (stats.versions[resource] ?? 0)) {
     addLine(summaryCard, "Edition changed", "Check the ledger before saving.");
   }
@@ -237,42 +192,45 @@ async function handleCommitReview(envelope) {
 
 confirmBtn.addEventListener("click", async () => {
   if (!activeSession || done) return;
+  done = true;
   confirmBtn.disabled = true;
   declineBtn.disabled = true;
   const { verifiedMedia, publicPayload, ...request } = activeSession;
 
   try {
-    // The revision may have changed in another tab while the editor was listening.
-    const verdict = reviewDelivery({ publicPayload, mediaCuts: verifiedMedia, liveRevision: readLiveRevision().revision });
-    if (!verdict.ok) {
-      await refusePolicy(activeSession, verdict);
-      return;
-    }
-    const res = await ledger.accept({
-      ...request,
-      payload: publicPayload,
-      attachment: { editionId: publicPayload.editionId, cuts: verifiedMedia },
-      injectDropReply: dropToggle.checked,
+    await withRevisionLock(async () => {
+      // Recheck under the same lock that publishes a revision in any other tab.
+      const verdict = reviewDelivery({ publicPayload, mediaCuts: verifiedMedia, liveRevision: readLiveRevision().revision });
+      if (!verdict.ok) {
+        await refuseAttempt(activeSession, verdict);
+        return;
+      }
+      const res = await ledger.accept({
+        ...request,
+        payload: publicPayload,
+        attachment: { editionId: publicPayload.editionId, cuts: verifiedMedia },
+        injectDropReply: dropToggle.checked,
+      });
+      done = true;
+      showStatus(
+        res.status === "committed"
+          ? "Edition saved. Returning the signed receipt to the Contributor Vault."
+          : "Northquay declined this save. Check the current edition in the ledger.",
+        res.status === "committed" ? "ok" : "err",
+      );
+      reply("studio_result", { payload: res });
     });
-    done = true;
-    showStatus(
-      res.status === "committed"
-        ? "Edition saved. Returning the signed receipt to the Narrator Vault."
-        : "Northquay declined this save. Check the current edition in the ledger.",
-      res.status === "committed" ? "ok" : "err",
-    );
-    reply("studio_result", { payload: res });
   } catch (error) {
     done = true;
     if (error instanceof LostAcknowledgementError || error?.code === "LOST_ACK_AFTER_COMMIT") {
-      showStatus("Saved once. Reply withheld for this test. Reload the Narrator Vault and check the delivery status there.", "warn");
+      showStatus("Saved once. Reply withheld for this test. Reload the Contributor Vault and choose “Check what Northquay saved”.", "warn");
       reply("studio_drop_reply_simulated");
       return;
     }
     showStatus(
       error?.name === "QuotaExceededError"
         ? "This browser’s storage is full. The save was rolled back, including the audio and receipt."
-        : "We couldn’t confirm the save. Check the delivery status in the Narrator Vault.",
+        : "We couldn’t confirm the save. Check the delivery status in the Contributor Vault.",
       "err",
     );
     reply("studio_error", { code: error?.code || "STUDIO_ERROR", message: error?.message || "Unknown error" });
@@ -293,7 +251,7 @@ declineBtn.addEventListener("click", async () => {
     showStatus("Edition declined. We’ve asked the narrator for a new cut.", "err");
     reply("studio_result", { payload: closed });
   } catch (error) {
-    showStatus("We couldn’t record the decline. Check the delivery status in the Narrator Vault.", "err");
+    showStatus("We couldn’t record the decline. Check the delivery status in the Contributor Vault.", "err");
     reply("studio_error", { code: error?.code || "STUDIO_ERROR", message: error?.message || "Unknown error" });
   }
 });
@@ -306,28 +264,42 @@ function failReview(error) {
 }
 
 window.addEventListener("message", (event) => {
-  if (!window.opener || event.source !== window.opener || event.origin !== expectedCaller) return;
+  if (window.location.hash === "#revision" || !window.opener || event.source !== window.opener || event.origin !== expectedCaller) return;
   const msg = event.data;
-  if (!msg || typeof msg !== "object" || msg.protocol !== HANDOFF_PROTOCOL) return;
+  if ((window.top && window.top !== window) || !msg || typeof msg !== "object" || msg.protocol !== HANDOFF_PROTOCOL) return;
 
   if (msg.type === "caller_hello") {
     announceReady();
     return;
   }
   // One window handles one delivery. A second port can't replace the first.
-  if (msg.type === "caller_init" && event.ports?.[0] && !activePort) {
+  if (msg.type === "caller_init" && event.ports?.[0] && !activePort && msg.callerOrigin === expectedCaller &&
+      typeof msg.challenge === "string" && msg.challenge && ["commit", "reconcile"].includes(msg.mode)) {
     activePort = event.ports[0];
     activeChallenge = msg.challenge;
     activePort.start();
+    // A browser must never acknowledge an ephemeral in-memory save.
+    if (typeof Window !== "undefined" && !globalThis.indexedDB) {
+      failReview(new Error("Durable browser storage is unavailable."));
+      return;
+    }
     if (msg.mode === "reconcile") handleReconcile(msg.envelope).catch(failReview);
     else if (msg.mode === "commit") handleCommitReview(msg.envelope).catch(failReview);
   }
 });
 
-if (window.opener) {
+if (window.opener && window.location.hash === "#revision") {
+  // Browsers may partition a bridge iframe’s storage. Read only the public plan
+  // in the first-party context, without accepting any delivery on this page.
+  const plan = getSyndicatePlanSnapshot();
+  titleEl.textContent = `Revision ${plan.revision} is live`;
+  subtitleEl.textContent = "Returning the public plan to the Contributor Vault.";
+  window.opener.postMessage({ protocol: HANDOFF_PROTOCOL, type: "syndicate_plan", plan }, expectedCaller);
+  setTimeout(() => window.close(), 250);
+} else if (window.opener) {
   announceReady();
 } else {
   titleEl.textContent = "No delivery to review";
-  subtitleEl.textContent = "Start in the Narrator Vault and send an edition to Northquay to review it here.";
+  subtitleEl.textContent = "Start in the Contributor Vault and send an edition to Northquay to review it here.";
   showStatus("This window has no verified sender. Nothing was received or saved.", "warn");
 }

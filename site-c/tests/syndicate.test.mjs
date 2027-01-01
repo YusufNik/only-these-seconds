@@ -11,18 +11,21 @@ import { registerActions as registerBridgeActions } from "../bridge/bridge-actio
 import {
   cutsForRevision,
   evaluateClips,
-  evaluateWithdrawal,
   getSyndicatePlanSnapshot,
   getSyndicateTermsSnapshot,
   readLiveRevision,
   reviewDelivery,
   REVISION_KEY,
-  SOURCE_CUES,
   SYNDICATE_CATALOG,
   writeLiveRevision,
 } from "../js/syndicate-data.js";
 import { SyndicatePage } from "../js/syndicate-page.js";
-import { createOwnerLedger } from "../witness/owner-adapter.mjs";
+import { parseHocon } from "../runtime/hocon.js";
+import { SYNDICATE_CONFIG } from "../js/config.js";
+import { deliveryEnvelope, exchange, pauseTrim } from "../../site-b/tests/publisher-window.mjs";
+import { FALLBACK_SYNDICATE_CUTS } from "../../site-a/js/interview-data.js";
+import { verifyMedia } from "../js/delivery.js";
+import { createOwnerLedger, verifyOwnerSignature } from "../witness/owner-adapter.mjs";
 import { domainHash } from "../witness/oaw-write-witness.mjs";
 
 const SITE_C = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -45,35 +48,26 @@ function browser({ storage = new Map(), cookies = new Map() } = {}) {
   };
 }
 
-const ranges = (...ids) => ids.map((id) => SOURCE_CUES[id]);
-const chapter = cutsForRevision(2)[0];
+const planFor = revision => getSyndicatePlanSnapshot("all", { revision, revisionSource: "first_party_storage" });
+const handoff = (envelope, options) => exchange(new URL("../js/handoff.js", import.meta.url), SYNDICATE_CONFIG, envelope, options);
 
-function delivery(overrides = {}) {
-  const samples = ranges("cue-2", "cue-4", "cue-5").reduce((n, c) => n + c.endSample - c.startSample, 0);
-  return {
-    editionId: SYNDICATE_CATALOG.editionId,
-    studioRevision: 2,
-    termsVersion: SYNDICATE_CATALOG.termsVersion,
-    cuts: [{ cutId: "podcast_chapter", keptSamples: samples, outputDurationMs: 13901 }],
-    ...overrides,
-  };
-}
+test("Revision 2 matches the vault chapter preview and Revision 3 adds a broken 4.5-second headline slot", () => {
+  const { source, revisionSource, ...rev2 } = planFor(2);
+  assert.equal(source, "live_peer_bridge");
+  assert.equal(revisionSource, "first_party_storage");
+  assert.deepEqual({ ...rev2, source: FALLBACK_SYNDICATE_CUTS.source }, FALLBACK_SYNDICATE_CUTS);
+  assert.equal(rev2.cuts[0].durationSec, 8);
+  assert.deepEqual(rev2.cuts[0].clips.map(c => [c.startSample, c.endSample]), [[0, 384000]]);
+  assert.equal(getSyndicatePlanSnapshot("social_headline", { revision: 2 }).ok, false);
 
-test("Revision 2 publishes only the podcast chapter and Revision 3 adds the social audiogram", () => {
-  const rev2 = getSyndicatePlanSnapshot("all", { revision: 2, revisionSource: "published_default" });
-  assert.deepEqual(rev2.cuts.map((c) => c.cutId), ["podcast_chapter"]);
-  assert.deepEqual(rev2.cuts[0].clips.map((c) => [c.startSample, c.endSample]), [[304332, 503292], [511932, 797188], [805828, 1039746]]);
-  assert.equal(rev2.cuts[0].durationSec, 14.961);
-  assert.equal(getSyndicatePlanSnapshot("social_audiogram", { revision: 2 }).ok, false);
-
-  const rev3 = getSyndicatePlanSnapshot("all", { revision: 3, revisionSource: "first_party_storage" });
-  assert.deepEqual(rev3.cuts.map((c) => c.cutId), ["podcast_chapter", "social_audiogram"]);
-  assert.equal(rev3.revision, 3);
-  assert.ok(rev3.cuts.every((c) => c.revision === 3));
-  assert.deepEqual(rev3.cuts[1].clips.map((c) => [c.startSample, c.endSample]), [[511932, 797188], [805828, 1039746]]);
-  assert.equal(rev3.cuts[1].durationSec.toFixed(2), "10.82");
-  assert.deepEqual(Object.keys(getSyndicateTermsSnapshot({ revision: 3 }).slotConstraints), ["podcast_chapter", "social_audiogram"]);
-  assert.equal(JSON.stringify(rev3).includes("NR-4412"), false);
+  const rev3 = planFor(3);
+  assert.deepEqual(rev3.cuts.map(c => c.cutId), ["podcast_chapter", "social_headline"]);
+  assert.ok(rev3.cuts.every(c => c.revision === 3));
+  const headline = rev3.cuts[1];
+  assert.deepEqual(headline.clips.map(c => [c.startSample, c.endSample]), [[72000, 89280], [99360, 182156], [312000, 371718]]);
+  assert.equal(headline.durationSec.toFixed(2), "3.33");
+  assert.equal(getSyndicateTermsSnapshot({ revision: 3 }).slotConstraints.social_headline.maxDurationSec, 4.5);
+  assert.doesNotMatch(JSON.stringify(rev3), /archiveHandle|privateNotes|masterWavBytes|PRIVATE_SOURCE_TAG/);
 });
 
 test("The live revision survives reload and reaches a bridge frame with partitioned storage", () => {
@@ -94,52 +88,73 @@ test("The live revision survives reload and reaches a bridge frame with partitio
   assert.throws(() => writeLiveRevision(4, firstParty), RangeError);
 });
 
-test("Withdrawing Sentence 3 is repaired with Sentence 5, never the reserved Sentence 1", () => {
-  const { unrepaired, repairs } = evaluateWithdrawal(chapter, "cue-3");
-  assert.equal(unrepaired.code, "BELOW_MINIMUM");
-  assert.equal(unrepaired.durationSec, 9.018);
-  assert.equal(unrepaired.shortfallSec, 2.982);
-
-  const byCue = Object.fromEntries(repairs.map((r) => [r.cueId, r]));
-  assert.equal(byCue["cue-5"].ok, true);
-  assert.equal(byCue["cue-5"].durationSec.toFixed(2), "13.90");
-  assert.equal(byCue["cue-1"].ok, false);
-  assert.equal(byCue["cue-1"].code, "EXCLUSIVITY_CONFLICT");
-  // Sentence 1 would fit the length limit, so exclusivity alone is what refuses it.
-  assert.ok(byCue["cue-1"].durationSec >= chapter.minDurationSec && byCue["cue-1"].durationSec <= chapter.maxDurationSec);
-
-  for (const order of [["cue-1", "cue-2", "cue-4"], ["cue-2", "cue-4", "cue-1"]]) {
-    assert.equal(evaluateClips(chapter, ranges(...order)).code, "EXCLUSIVITY_CONFLICT");
-  }
-  const oneReservedSample = [{ startSample: 295691, endSample: 295693 }, ...ranges("cue-2", "cue-4", "cue-5")];
-  assert.equal(evaluateClips(chapter, oneReservedSample).code, "EXCLUSIVITY_CONFLICT");
-
-  const social = evaluateWithdrawal(cutsForRevision(3)[1], "cue-3");
-  assert.deepEqual(social.repairs.filter((r) => r.ok).map((r) => r.cueId), ["cue-5"]);
+test("Every cut must independently preserve the quote and fit its slot to the sample", () => {
+  const [chapter, social] = cutsForRevision(3);
+  assert.equal(evaluateClips(chapter, chapter.clips).ok, true);
+  assert.equal(evaluateClips(social, social.clips).code, "SPLIT_QUOTE");
+  assert.equal(evaluateClips(social, pauseTrim).ok, true);
+  assert.equal(evaluateClips(social, [{ startSample: 0, endSample: 216001 }]).code, "DURATION_OUT_OF_RANGE");
+  assert.equal(evaluateClips(chapter, [{ startSample: 240001, endSample: 384000 }]).code, "DURATION_OUT_OF_RANGE");
+  assert.equal(evaluateClips(chapter, [{ startSample: 0, endSample: 384001 }]).code, "INVALID_CLIPS");
+  assert.equal(evaluateClips(chapter, [{ startSample: 72001, endSample: 384000 }]).code, "SPLIT_QUOTE");
+  assert.equal(evaluateClips(chapter, [{ startSample: 182156, endSample: 384000 }]).ok, true);
 });
 
-test("A delivery for a stale revision or with reserved audio is refused", () => {
-  const review = (publicPayload, liveRevision = 2, vttText = "WEBVTT") =>
-    reviewDelivery({ publicPayload, liveRevision, mediaCuts: [{ cutId: "podcast_chapter", vttText }] });
+test("Review rejects stale, incomplete and broken revisions and accepts a whole-quote repair", async () => {
+  const { publicPayload } = await deliveryEnvelope(planFor(2));
+  const review = (fields, liveRevision = 2) => reviewDelivery({ publicPayload: { ...publicPayload, ...fields }, liveRevision });
+  assert.equal(review().ok, true);
+  assert.equal(review({}, 3).code, "STALE_REVISION");
+  assert.equal(review({ studioRevision: 3 }, 3).code, "INCOMPLETE_EDITION");
+  assert.equal(review({ termsVersion: "HL-TERMS-v4" }).code, "STALE_TERMS");
+  assert.equal(review({ editionId: "harborlight-school-vote" }).code, "WRONG_EDITION");
+  const rev3 = planFor(3);
+  const broken = await deliveryEnvelope(rev3);
+  assert.equal(review(broken.publicPayload, 3).code, "SPLIT_QUOTE");
+  rev3.cuts[1].clips = pauseTrim;
+  const repaired = await deliveryEnvelope(rev3);
+  assert.equal(review(repaired.publicPayload, 3).ok, true);
+  assert.equal((await verifyMedia(repaired)).ok, true);
+  repaired.mediaCuts[1].wavBytes[64] ^= 1;
+  assert.equal((await verifyMedia(repaired)).code, "MEDIA_HASH_MISMATCH");
+});
 
-  assert.equal(review(delivery()).ok, true);
-  assert.equal(review(delivery(), 3).code, "STALE_REVISION");
-  assert.equal(review(delivery({ studioRevision: 3 }), 3).ok, true);
-  assert.equal(review(delivery({ studioRevision: undefined })).code, "STALE_REVISION");
-  assert.equal(review(delivery({ termsVersion: "HL-TERMS-2026-v4" })).code, "STALE_TERMS");
-  assert.equal(review(delivery({ editionId: "season4-ep07-mill-street" })).code, "WRONG_EDITION");
-  assert.equal(review(delivery({ cuts: [{ cutId: "social_audiogram", keptSamples: 480000 }] })).code, "UNKNOWN_CUT");
-  assert.equal(review(delivery({ cuts: [{ cutId: "podcast_chapter", keptSamples: 432878 }] })).code, "DURATION_OUT_OF_RANGE");
+test("Northquay signs a stale refusal when revision 3 goes live during editor review", async () => {
+  const request = await deliveryEnvelope(planFor(2));
+  const stale = await handoff(request, { beforeConfirm: () => writeLiveRevision(3) });
+  assert.equal(stale.status, "refused");
+  assert.equal(stale.policyCode, "STALE_REVISION");
+  assert.equal(stale.receipt.mutated, false);
+  assert.equal(stale.receipt.code, "ATTEMPT_FENCED");
+  assert.match(stale.receipt.reason, /^STALE_REVISION/);
+  assert.equal(await verifyOwnerSignature(stale.receipt), true);
+  assert.equal(await verifyOwnerSignature({ ...stale.receipt, reason: "edited" }), false);
+  const lookup = await handoff(request, { reconcile: true });
+  assert.deepEqual(lookup.receipt, stale.receipt);
+  assert.equal(lookup.savedEditionCount, 0);
+  assert.equal((await handoff(request)).status, "refused", "a delayed copy cannot save after the refusal");
+});
 
-  const sentenceOne = "WEBVTT\n\n00:00.000 --> 00:06.160\nIn winter ninety-eight, the Mill Street bakery\nkept its ovens lit through the flood";
-  assert.equal(review(delivery(), 2, sentenceOne).code, "EXCLUSIVITY_CONFLICT");
-  const declared = delivery({ cuts: [{ cutId: "podcast_chapter", keptSamples: 728570, clips: ranges("cue-1", "cue-2", "cue-4") }] });
-  assert.equal(review(declared).code, "EXCLUSIVITY_CONFLICT");
+test("A to C lost reply recovers the same signed receipt and media in a fresh window", async () => {
+  const envelope = await deliveryEnvelope(planFor(2));
+  await assert.rejects(handoff(envelope, { drop: true }), { code: "LOST_ACK_AFTER_COMMIT" });
+  const saved = await handoff(envelope, { reconcile: true });
+  assert.equal(saved.status, "committed");
+  assert.equal(saved.receipt.payloadDigest, envelope.payloadDigest);
+  assert.equal(saved.receipt.publicKeyJwk.crv, "P-256");
+  assert.equal(saved.savedEditionCount, 1);
+  const stats = await new SyndicatePage().refreshLedger();
+  assert.equal(await verifyOwnerSignature(saved.receipt, stats.publicKeyJwk), true);
+  const [cut] = stats.records[0].attachment.cuts;
+  assert.deepEqual(cut.wavBytes, envelope.mediaCuts[0].wavBytes);
+  assert.equal(cut.vttText, envelope.mediaCuts[0].vttText);
+  assert.deepEqual((await handoff(envelope)).receipt, saved.receipt);
+  assert.equal((await handoff(envelope, { reconcile: true })).mutationCount, 1);
 });
 
 test("A signed policy refusal closes the attempt but never hides an earlier save", async () => {
   const ledger = createOwnerLedger(`northquay-test-${crypto.randomUUID()}`);
-  const payload = delivery();
+  const { publicPayload: payload } = await deliveryEnvelope(planFor(2));
   const request = { resource: payload.editionId, expectedVersion: 0, payload, payloadDigest: await domainHash("args/v1", [payload]) };
 
   const late = { intentId: "intent-late", idempotencyKey: "key-late" };
@@ -171,7 +186,7 @@ test("Clearances enforce expectedVersion and go stale when the revision changes"
   assert.equal(clear({ expectedVersion: 0 }).field, "expectedVersion");
   assert.equal(clear({ expectedVersion: undefined }).field, "expectedVersion");
   assert.equal(clear({ editorNote: "ok" }).field, "editorNote");
-  assert.equal(clear({ editionId: "season4-ep07-mill-street" }).field, "editionId");
+  assert.equal(clear({ editionId: "harborlight-school-vote" }).field, "editionId");
 
   const versionBeforeSwitch = page.stateVersion;
   const switched = page.selectRevision(3);
@@ -196,14 +211,15 @@ test("The bridge exposes two reads to one exact caller origin", () => {
   for (const definition of registered) {
     assert.equal(definition.effect, "read");
     assert.equal(definition.availability, "bridge");
-    assert.deepEqual(definition.callerOrigins, ["https://only-these-seconds.web.app"]);
+    assert.deepEqual(definition.callerOrigins, [SYNDICATE_CONFIG.callerOrigin]);
     assert.equal(definition.execute({}).ok, true);
   }
 });
 
 test("Only the clearance specialist can record an irreversible clearance", () => {
   const manifest = readJson("agent-manifest.json");
-  const network = readJson("northquay_syndicate.network.json");
+  const network = parseHocon(fs.readFileSync(path.join(SITE_C, "northquay_syndicate.hocon"), "utf8"));
+  assert.deepEqual(network.metadata.sample_queries, manifest.networks[0].sample_queries);
   const agent = (name) => network.tools.find((t) => t.name === name);
   assert.equal(manifest.networks[0].front_man, "syndicate_editor");
   assert.equal(manifest.llm_router.mock, false);

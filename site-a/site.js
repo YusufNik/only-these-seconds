@@ -7,18 +7,19 @@ import { VaultApp } from "./js/vault-page.js";
 import { installCustomsGuard } from "./customs/guard.js";
 
 export class AssistantMount {
-  static GREETING = "Ask me where Maren’s words appear or which opening would fit the trailer. I’ll ask before contacting the studio or sealing any edits.";
+  static GREETING = "I can check both editors’ plans, protect a sentence or ask Cutline to trim the pauses. You choose what to share.";
 
   static DIALOGS = {
     prepare_release_package: {
-      title: "Seal these edits for Harborlight Radio?",
-      sentence: "We’ll check the audio and captions for your edits and seal them for review. The original tape and private notes stay here.",
+      title: "Seal this edition for review?",
+      sentence: "We’ll verify the sound and captions against your choices. You’ll approve sending separately.",
       confirm: "Seal release package",
       decline: "Keep editing",
     },
   };
 
   static async start() {
+    if (!document.querySelector?.("#agent-app")) return null;
     const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
     try {
@@ -58,7 +59,7 @@ export class AssistantMount {
       const needsKey = AssistantMount.needsKey(booted.engine);
       if (status) {
         status.textContent = needsKey
-          ? "Choose a connection in AI model settings to send a message. Editing the tape needs no key."
+          ? "Choose a connection in AI model settings to send a message. Editing the recording needs no key."
           : "Narrator Assistant connected. Partner permissions are checked before contact.";
       }
       if (!needsKey) {
@@ -124,10 +125,7 @@ export class AssistantMount {
         peerLabel: info?.peerLabel || "partner",
         decision,
         requestPreviewLen: (info?.requestText || "").length,
-        sly_data: {
-          allowed: [],
-          blocked: ["archiveHandle", "narratorLegalName", "embargoRationale", "masterWavBytes"],
-        },
+        sly_data: { allowed: [], blocked: ["private archive", "notes", "source recording"] },
       });
     }
     AssistantMount.keepFocusInChat();
@@ -152,7 +150,7 @@ export class AssistantMount {
     try {
       details = AssistantMount.reviewDetails(item.action, item.arguments) || {};
     } catch (error) {
-      console.error("Could not prepare Narrator dialog details", error);
+      return { refusal: "Could not verify this edition. Check the current draft before sealing." };
     }
     return {
       ...AssistantMount.DIALOGS[item.action],
@@ -171,7 +169,7 @@ export class AssistantMount {
       return {
         "Cleared Cuts": check.activeCuts.map((c) => `${c.title} (${c.outputDurationSec.toFixed(2)} s)`).join(", "),
         "Audio removed": `${(check.totalExcisedSamples / 48000).toFixed(2)} s`,
-        "Studio Destination": `${check.studioOrigin} (${check.editionId} Rev ${check.studioRevision})`,
+        "Publisher": `${check.studioOrigin} (${check.editionId} Rev ${check.studioRevision})`,
         "Public Attribution": check.attribution,
         "Stays Private on Device": "Original recording, archive ID and private notes",
         "Vault Version": String(check.expectedVersion),
@@ -238,7 +236,7 @@ export class AssistantMount {
   }
 }
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && typeof document !== "undefined") {
   window.__otsCustomsReady = AssistantMount.start().then(() => AssistantMount.guard ?? null);
   await window.__otsCustomsReady;
 }

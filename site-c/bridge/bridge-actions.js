@@ -14,7 +14,7 @@ class SyndicateBridgeActions {
   static getSyndicatePlanAction() {
     return {
       name: "get_syndicate_plan",
-      description: "Read Northquay Podcast Syndicate's live 48 kHz cut plan for Maren's Mill Street 1998 interview: revision number, exact source sample ranges, length limits, the exclusivity rule and the accepted repair if Sentence 3 is withdrawn. Changes nothing.",
+      description: "Read Northquay Podcast Syndicate's live 48 kHz cut plan for the school board vote: revision number, exact source sample ranges, length limits, and the new headline that drops “not” in Revision 3. Changes nothing.",
       effect: "read",
       availability: "bridge",
       callerOrigins: ["https://only-these-seconds.web.app"],
@@ -24,8 +24,8 @@ class SyndicateBridgeActions {
         properties: {
           edition: {
             type: "string",
-            enum: ["all", "podcast_chapter", "social_audiogram"],
-            description: "Which cut to return (default 'all'). social_audiogram exists only in Revision 3.",
+            enum: ["all", "podcast_chapter", "social_headline"],
+            description: "Which cut to return (default 'all'). social_headline exists only in Revision 3.",
           },
         },
       },
@@ -40,7 +40,7 @@ class SyndicateBridgeActions {
   static getSyndicateTermsAction() {
     return {
       name: "get_syndicate_terms",
-      description: "Read Northquay Podcast Syndicate's public syndication terms: live revision, allowed purposes, terms version, credit, expiry date, length limits and the exclusivity rule on Sentence 1. Changes nothing.",
+      description: "Read Northquay Podcast Syndicate's public syndication terms: live revision, allowed purposes, terms version, credit, expiry date, length limits and the protected sentence rule. Changes nothing.",
       effect: "read",
       availability: "bridge",
       callerOrigins: ["https://only-these-seconds.web.app"],

@@ -6,7 +6,7 @@ import { SyndicateApp } from "./js/syndicate-page.js";
 import { installCustomsGuard } from "./customs/guard.js";
 
 export class SyndicateAssistantMount {
-  static GREETING = "Ask me which sentences Northquay uses, how long each cut runs or which repairs we accept. I’ll ask before recording a clearance.";
+  static GREETING = "Ask what changes in Revision 3 or whether the school vote quote stays whole. I’ll ask before recording a clearance.";
 
   static DIALOGS = {
     record_syndicate_clearance: {

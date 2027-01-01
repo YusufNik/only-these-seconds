@@ -11,6 +11,6 @@ export const STUDIO_CONFIG = Object.freeze({
   selfNetworkName: "harborlight_studio",
   selfNetworkUrl: "https://yusufnik.github.io/only-these-seconds/harborlight_studio",
   callerOrigin: "https://only-these-seconds.web.app",
-  callerLabel: "Only These Seconds (Narrator Vault)",
+  callerLabel: "Only These Seconds (Contributor Vault)",
   callerPageUrl: "https://only-these-seconds.web.app/",
 });

@@ -17,7 +17,7 @@ class StudioBridgeActions {
   static getCutPlanAction() {
     return {
       name: "get_cut_plan",
-      description: "Read Harborlight Community Radio's current 48 kHz edit decision lists (EDLs) for the Mill Street 1998 documentary feature and Season 4 promo teaser, including exact source sample ranges, purpose IDs, revision number, and broadcast duration limits. Changes nothing.",
+      description: "Read Harborlight Community Radio's current 48 kHz school vote bulletin draft that omits the word “not”, including exact source sample ranges, purpose IDs, revision number, and broadcast duration limits. Changes nothing.",
       effect: "read",
       availability: "bridge",
       callerOrigins: ["https://only-these-seconds.web.app"],
@@ -27,7 +27,7 @@ class StudioBridgeActions {
         properties: {
           edition: {
             type: "string",
-            enum: ["all", "radio_feature", "promo_teaser"],
+            enum: ["all", "radio_bulletin"],
             description: "Which cut plan to return (default 'all').",
           },
         },
@@ -43,7 +43,7 @@ class StudioBridgeActions {
   static getReleaseTermsAction() {
     return {
       name: "get_release_terms",
-      description: "Read Harborlight Studio's public broadcast release terms: allowed purposes, terms version, required attribution, expiry date, slot duration rules, and privacy guarantees. Changes nothing.",
+      description: "Read Harborlight Radio's public broadcast release terms: allowed purposes, terms version, required attribution, expiry date, slot duration rules, and privacy guarantees. Changes nothing.",
       effect: "read",
       availability: "bridge",
       callerOrigins: ["https://only-these-seconds.web.app"],

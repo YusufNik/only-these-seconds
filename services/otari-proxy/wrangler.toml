@@ -1,0 +1,7 @@
+name = "ots-otari-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+OTARI_UPSTREAM_BASE = "https://api.otari.ai/api/v1"
+MAX_DAILY_REQUESTS = "600"

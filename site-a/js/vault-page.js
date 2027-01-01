@@ -1,1757 +1,1046 @@
 // SPDX-License-Identifier: Apache-2.0
-// Authoritative page controller for Site A (Only These Seconds — Narrator Vault).
-// Shared identically between the interactive waveform workbench and site-actions.js.
-//
-// Zero private narrator fields (archiveHandle, embargoRationale, master WAV bytes) ever
-// leave this browser or enter tool results sent to peer origins.
-
-import { LocalEditor } from "./byo-audio.js";
-import { SITE_CONFIG } from "./config.js";
-import { FALLBACK_PRODUCER_CUTS, INTERVIEW_FIXTURE } from "./interview-data.js";
-import {
-  computeWaveformPeaks,
-  encodePcm16MonoWav,
-  parsePcm16MonoWav,
-  redactAllCuts,
-  sha256BytesHex,
-  SAMPLE_RATE,
-} from "./pcm-redactor.js";
-import { buildSyntheticTestMaster, runHeldOutBenchmark } from "./benchmark-suite.js";
-import { openSealedHandoff } from "./handoff-client.js";
+import { SITE_CONFIG as cfg } from "./config.js";
+import { INTERVIEW_FIXTURE as fixture, FALLBACK_PRODUCER_CUTS, FALLBACK_SYNDICATE_CUTS } from "./interview-data.js";
+import { SAMPLE_RATE, parsePcm16MonoWav, encodePcm16MonoWav, validateCutPlan, redactCutPlan, verifyProtectedQuotes,
+  computeWaveformPeaks, subtractForbiddenIntervals, sha256BytesHex } from "./pcm-redactor.js";
+import { LocalEditor, recordingPlans } from "./byo-audio.js";
+import { ListeningTour, buildListeningPair, drawWave, durationLabel } from "./tour.js";
+import { HANDOFF_PROTOCOL, openSealedHandoff } from "./handoff-client.js";
 import { createWitness, domainHash, verifyOwnerSignature } from "../witness/oaw-write-witness.mjs";
+import { readPublicTerms } from "../bridge/bridge-actions.js";
 
-/**
- * Fallback deterministic synthetic PCM matching INTERVIEW_FIXTURE.totalSamples when running
- * under Node.js unit tests without browser fetch.
- */
-function buildNodeFallbackMaster() {
-  const sampleCount = INTERVIEW_FIXTURE.totalSamples;
-  const samples = new Int16Array(sampleCount);
-  for (let i = 0; i < sampleCount; i += 480) {
-    const val = Math.round(6000 * Math.sin((2 * Math.PI * 330 * i) / SAMPLE_RATE));
-    samples[i] = val;
+const peers = {
+  harborlight: {
+    id: "radio", label: "Harborlight Radio", preview: FALLBACK_PRODUCER_CUTS,
+    origin: cfg.peerOrigin, network: cfg.peerNetworkUrl, handoff: cfg.peerHandoffUrl,
+    bridge: cfg.peerPageUrl + "bridge/action-bridge.html", action: "get_cut_plan",
+  },
+  northquay: {
+    id: "podcast", label: "Northquay Podcast", preview: FALLBACK_SYNDICATE_CUTS,
+    origin: cfg.syndicateOrigin, network: cfg.syndicateNetworkUrl, handoff: cfg.syndicateHandoffUrl,
+    bridge: cfg.syndicatePageUrl + "bridge/action-bridge.html", action: "get_syndicate_plan",
+  },
+};
+const targets = Object.keys(peers);
+const cutline = {
+  label: "Cutline", action: "suggest_trims",
+  network: cfg.cutlineNetworkUrl ?? "https://creator-studio-pi-three.vercel.app/cutline_studio",
+  bridge: cfg.cutlineBridgeUrl ?? "https://creator-studio-pi-three.vercel.app/bridge/action-bridge.html",
+};
+export const CUTLINE_PAYLOAD = Object.freeze({
+  duration_seconds: 8.0, lines: Object.freeze([
+    Object.freeze({ start: 1.5, end: 3.8 }), Object.freeze({ start: 6.5, end: 7.75 }),
+  ]),
+});
+const localTrims = [{ start: 0, end: 1.5 }, { start: 3.95, end: 6.35 }];
+const bounds = ({ startSample, endSample }) => ({ startSample, endSample });
+const overlaps = (a, b) => a.startSample < b.endSample && a.endSample > b.startSample;
+const byId = id => globalThis.document?.getElementById?.(id);
+const setText = (id, value) => { const el = byId(id); if (el) el.textContent = value; };
+const setDisabled = (id, value) => { const el = byId(id); if (el) el.disabled = Boolean(value); };
+const element = (name, text, className = "") => {
+  const node = document.createElement(name);
+  node.textContent = text;
+  node.className = className;
+  return node;
+};
+const refuse = reason => ({ ok: false, reason });
+const privateRecording = refuse("Personal recordings are only available in the local editor.");
+const draftKey = "ots-vault-v4";
+const quote = fixture.cues[0];
+const word = { startSample: quote.notStartSample, endSample: quote.notEndSample };
+const trimmedClips = spans => spans.map((s, i) => ({ clipId: "kept-" + i, ...bounds(s) }));
+
+/** Convert only whole-sample, disjoint, ordered silence ranges to a local EDL.
+ * Ignore peer prose and duration claims. Both lines stay off limits even if
+ * the contributor later relaxes the keep-whole setting. */
+export function validateCutlineTrims(trims, protectedQuotes = []) {
+  if (!Array.isArray(trims) || !trims.length || trims.length > 32) return refuse("No usable pause ranges.");
+  const forbidden = [];
+  for (const trim of trims) {
+    const { start, end } = trim ?? {};
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > fixture.durationSec ||
+        start >= end || Object.keys(trim).some(k => !["start", "end", "seconds", "reason"].includes(k))) {
+      return refuse("Invalid pause range.");
+    }
+    const startSample = Math.round(start * SAMPLE_RATE), endSample = Math.round(end * SAMPLE_RATE);
+    if (Math.abs(start * SAMPLE_RATE - startSample) > 1e-7 || Math.abs(end * SAMPLE_RATE - endSample) > 1e-7 ||
+        startSample >= endSample || startSample < (forbidden.at(-1)?.endSample ?? 0)) {
+      return refuse("Pause ranges overlap, are out of order or cross sample boundaries.");
+    }
+    const range = { startSample, endSample };
+    if ([...fixture.cues, ...protectedQuotes].some(span => overlaps(span, range)) ||
+        CUTLINE_PAYLOAD.lines.some(line => line.start < end && start < line.end)) {
+      return refuse("A suggested trim touches speech. No audio was changed.");
+    }
+    forbidden.push(range);
   }
-  return parsePcm16MonoWav(encodePcm16MonoWav(samples, SAMPLE_RATE));
+  const clips = trimmedClips(subtractForbiddenIntervals(0, fixture.totalSamples, forbidden).keptSpans);
+  const keptSamples = clips.reduce((sum, c) => sum + c.endSample - c.startSample, 0);
+  if (keptSamples !== 196800) return refuse("The pause edit did not produce the expected 4.10 seconds.");
+  return { ok: true, clips, keptSamples };
 }
 
-const cue3 = INTERVIEW_FIXTURE.cues.find(cue => cue.id === "cue-3");
-const localOnly = Object.freeze({ ok: false, reason: "Personal recordings are only available in the local editor." });
-const draftKey = "ots_vault_draft_v3";
-const privateText = "[Kept private in browser — not sent to AI]";
-const sentence = cue => "Sentence " + cue.id.split("-")[1];
-const cutName = cut => ({ radio_feature: "Documentary Feature", promo_teaser: "Season 4 Promo Trailer" }[cut.cutId] ?? cut.title);
-const repairs = {
-  insert_opening: ["Open with the bakery", "Use Sentence 1 about the ovens that stayed lit."],
-  insert_bridge: ["Open with the footbridge", "Use Sentence 4 about the day the river dropped."],
-  hold_teaser: ["Hold the trailer", "Send only the documentary. Ask the producer for a new trailer."],
-};
+// Only accept the agreed V4 edition, terms and complete set of purposes.
+// Copy numeric placements, never peer text or arbitrary fields, into a release.
+function vettedPlan(target, plan) {
+  const base = peers[target].preview;
+  const revisions = target === "northquay" ? [2, 3] : [4];
+  const expected = [...base.cuts];
+  if (plan?.revision === 3) expected.push({ cutId: "social_headline", title: "Social headline",
+    purpose: "social_headline", sampleRate: SAMPLE_RATE, minDurationSec: 3, maxDurationSec: 4.5 });
+  if (plan?.ok !== true || !revisions.includes(plan.revision) || plan.editionId !== base.editionId ||
+      plan.sampleRate !== SAMPLE_RATE || plan.termsVersion !== base.termsVersion ||
+      plan.attributionRequired !== base.attributionRequired || !Array.isArray(plan.cuts) ||
+      plan.cuts.length !== expected.length) throw new Error("Unexpected edition or terms.");
+  const cuts = expected.map(slot => {
+    const cut = plan.cuts.find(c => c?.cutId === slot.cutId);
+    if (!cut || cut.revision !== plan.revision || cut.minDurationSec !== slot.minDurationSec ||
+        cut.maxDurationSec !== slot.maxDurationSec || cut.clips?.length > 64 ||
+        !validateCutPlan(cut, { sourceSampleCount: fixture.totalSamples, allowedPurposes: [slot.purpose] }).ok) {
+      throw new Error("Invalid clip or unsupported processing.");
+    }
+    return { ...slot, revision: plan.revision, clips: trimmedClips(cut.clips) };
+  });
+  return { ...base, revision: plan.revision, cuts, source: "live_peer_bridge" };
+}
+
+async function checkCut(masterWav, masterCues, cutPlan, withdrawnIntervals, protectedQuotes, allowedPurposes) {
+  const input = { masterWav, masterCues, cutPlan, withdrawnIntervals, protectedQuotes, allowedPurposes };
+  const result = await redactCutPlan(input);
+  if (!result.ok) throw new Error("Invalid cut plan.");
+  const check = verifyProtectedQuotes({ ...input, redactionResult: result });
+  const ready = check.ok && result.durationConstraintMet && !result.survivingForbiddenSamples &&
+    !result.metadataChunksPresent && result.keptSamples > 0;
+  const pieces = result.outputSegments.map(s => ({ startSample: s.sourceStartSample, endSample: s.sourceEndSample }));
+  const missingWord = masterCues === fixture.cues && pieces.some(s => overlaps(s, quote)) &&
+    !pieces.some(s => overlaps(s, word));
+  let reason = check.verdict === "omitted" ? "Protected sentence omitted." :
+    protectedQuotes.length ? "Sentence intact." : "No protected sentences.";
+  if (!result.keptSamples) reason = "No audio remains.";
+  else if (!result.durationConstraintMet) reason = "Outside the " + cutPlan.minDurationSec + "–" + cutPlan.maxDurationSec + " second slot.";
+  if (!check.ok) reason = missingWord ? 'The word "not" is missing.' : check.reason;
+  else if (missingWord && ready) reason = 'Protection off. The word "not" is missing.';
+  return { ...result, check, ready, reason, clips: pieces, missingWord };
+}
+
+// Reuse the local file picker, decoder, caption parser, drag selection and cue
+// controls. The same verification gates downloads for arbitrary selected spans.
+class CheckedLocalEditor extends LocalEditor {
+  async rebuild() {
+    const { masterWav } = this.recording;
+    const spans = [...this.spans.values()], quotes = [...this.protectedSpans.values()];
+    const plans = this.plans = recordingPlans(masterWav.sampleCount, this.cues, spans);
+    this.page.stopPreview();
+    this.page.drawMasterWaveform();
+    this.renderCues();
+    this.page.renderDerivativeCuts(null);
+    try {
+      const cuts = await Promise.all(plans.map(plan => checkCut(masterWav, this.cues, plan, spans, quotes)));
+      if (this.plans !== plans) return;
+      this.page.renderDerivativeCuts({ cuts });
+      const blocked = cuts.some(c => !c.ready);
+      this.page.setFeedback(blocked ? "A local cut failed verification. Review the marked spans before downloading." :
+        "Local only · " + durationLabel(cuts[0].excisedSamples / SAMPLE_RATE) + " cut out · No uploads.",
+      blocked ? "warn" : "ok");
+    } catch {
+      if (this.plans === plans) this.page.setFeedback("Couldn’t verify this recording. Downloads are disabled.", "err");
+    }
+  }
+}
 
 export class VaultPage {
-  constructor() {
+  constructor({ handoff = openSealedHandoff, memoryScope, namespace = "only-these-seconds-v4" } = {}) {
+    this.handoff = handoff;
+    this.storage = { memoryScope, namespace };
     this.version = 0;
-    this.masterWav = null;
-    this.masterPeaks = null;
-    this.peerSource = "cached_preview";
-    this.peerCutsMeta = structuredClone(FALLBACK_PRODUCER_CUTS);
-    this.withdrawals = new Map(); // cueId -> Set(purposes)
-    this.selectedRepairId = "none";
-    this.redactionResult = null;
-    this.sealedPackage = null;
-    this.ownerExpectedVersion = 0;
-    this.activeIntentId = null;
-    this.customsGuard = null;
-    this.audioUrls = [];
-    this.masterUrl = null;
-    this.witness = null;
-    this.policyHash = null;
+    this.withdrawals = new Set();
+    this.protections = new Set(fixture.cues.filter(c => c.defaultProtected).map(c => c.id));
+    this.plans = { harborlight: peers.harborlight.preview, northquay: peers.northquay.preview };
+    this.results = {};
+    this.seals = {};
+    this.pending = new Set();
+    this.urls = new Map();
+    this.checkNumber = 0;
   }
 
-  async initWitness() {
-    if (this.witness) return this.witness;
-    this.policyHash = await domainHash("policy/v1", [
-      SITE_CONFIG.selfOrigin,
-      SITE_CONFIG.peerOrigin,
-      SITE_CONFIG.peerNetworkName,
-      INTERVIEW_FIXTURE.allowedPurposes,
-    ]);
-    const self = this;
-    this.witness = createWitness({
-      namespace: "only-these-seconds-v1",
-      timeoutMs: 180000,
-      transport: {
-        name: "sealed-top-level-handoff",
-        async sendOnce(req) {
-          const mediaCuts = self.sealedPackage?.mediaCuts || [];
-          return openSealedHandoff({
-            handoffUrl: SITE_CONFIG.peerHandoffUrl,
-            peerOrigin: SITE_CONFIG.peerOrigin,
-            mode: "commit",
-            envelope: {
-              intentId: req.intentId,
-              idempotencyKey: req.idempotencyKey,
-              payloadDigest: req.payloadDigest,
-              resource: req.resource,
-              expectedVersion: req.expectedVersion,
-              publicPayload: req.payload,
-              mediaCuts,
-            },
-            signal: req.signal,
-          });
-        },
-        async status(req) {
-          return openSealedHandoff({
-            handoffUrl: SITE_CONFIG.peerHandoffUrl,
-            peerOrigin: SITE_CONFIG.peerOrigin,
-            mode: "reconcile",
-            envelope: {
-              intentId: req.intentId,
-              idempotencyKey: req.idempotencyKey,
-            },
-            signal: req.signal,
-          });
-        },
-      },
-      async ownerVerifier(raw) {
-        if (!raw || typeof raw !== "object" || raw.found === false || raw.status === "not_found") {
-          return { verified: false };
-        }
-        if (raw.receipt && (await verifyOwnerSignature(raw.receipt))) {
-          if (raw.status === "committed" && Number.isInteger(raw.receipt.resultVersion)) {
-            self.ownerExpectedVersion = Math.max(self.ownerExpectedVersion, raw.receipt.resultVersion);
-          }
-          return {
-            verified: true,
-            state: raw.receipt.status,
-            receipt: raw.receipt,
-            resultVersion: raw.receipt.resultVersion,
-            mutated: raw.receipt.mutated,
-          };
-        }
-        return { verified: false };
-      },
-    });
-
-    this.witness.subscribe((snap) => {
-      this.syncWitnessUi(snap);
-    });
-    await this.witness.resume();
-    return this.witness;
-  }
-
-  attachCustomsGuard(guard) {
-    this.customsGuard = guard;
-    if (this.witness) {
-      void this.witness.recordObservation({
-        kind: "security_guard",
-        router: "Otari / OpenRouter / BYOK",
-        keyStatus: "none",
-        contacted: false,
-        contactedOrigin: SITE_CONFIG.selfOrigin,
-        customsVerdict: "ARMED_STRICT",
-        summary: "Partner verification enabled with strict checks and locks.",
-        sly_data: {
-          allowed: [],
-          blocked: ["archiveHandle", "narratorLegalName", "embargoRationale", "masterWavBytes"],
-        },
-      });
-    }
-  }
-
-  saveDraft(reset = false) {
-    if (typeof window === "undefined" || !this.sourceFingerprint) return;
-    try {
-      if (reset) window.localStorage.removeItem(draftKey);
-      else window.localStorage.setItem(draftKey, JSON.stringify({
-        sourceFingerprint: this.sourceFingerprint,
-        withdrawals: Array.from(this.withdrawals, ([id, purposes]) => [id, [...purposes]]),
-        selectedRepairId: this.selectedRepairId,
-        peerSource: this.peerSource,
-        peerRevision: this.peerCutsMeta.revision,
-        version: this.version,
-      }));
-      this.draftWarning("");
-    } catch {
-      this.draftWarning("Draft storage unavailable. Reloading may lose your edits. Download the cleared files now.");
-    }
-  }
-
-  draftWarning(message) {
-    const warning = globalThis.document?.querySelector("#draft-warning");
-    if (warning) {
-      warning.textContent = message;
-      warning.hidden = !message;
-    }
-  }
-
-  restoreDraft() {
-    try {
-      const draft = JSON.parse(window.localStorage.getItem(draftKey));
-      if (!draft) return;
-      if (draft.sourceFingerprint !== this.sourceFingerprint) {
-        this.draftWarning("A draft belongs to a different recording. Review this tape before sending.");
-        return;
-      }
-      const withdrawals = new Map();
-      for (const [id, purposes] of draft.withdrawals) {
-        if (!INTERVIEW_FIXTURE.cues.some(c => c.id === id) || !Array.isArray(purposes) ||
-            !purposes.length || !purposes.every(p => INTERVIEW_FIXTURE.allowedPurposes.includes(p))) {
-          throw new Error("Invalid saved withdrawal");
-        }
-        withdrawals.set(id, new Set(purposes));
-      }
-      this.withdrawals = withdrawals;
-      if (Object.hasOwn(INTERVIEW_FIXTURE.repairOptions, draft.selectedRepairId)) {
-        this.selectedRepairId = draft.selectedRepairId;
-      }
-      if (Number.isSafeInteger(draft.version) && draft.version >= 0) this.version = draft.version;
-      // The bundled plan mirrors the studio at this revision. Never represent a
-      // different revision as verified, or contact the studio on a reload.
-      if (draft.peerSource === "live_origin_b" && draft.peerRevision === this.peerCutsMeta.revision) {
-        this.peerSource = draft.peerSource;
-        this.restoredPeer = true;
-      } else if (draft.peerRevision !== this.peerCutsMeta.revision) {
-        this.draftWarning("Your privacy edits are restored. The studio revision changed. Check its latest list.");
-      }
-      this.setFeedback("Saved edits restored for this recording. Review the cuts below.", "ok");
-    } catch {
-      this.draftWarning("Couldn’t read your saved edits. Review every sentence before sending.");
-    }
-  }
-
-  async resetEdits() {
-    this.withdrawals.clear();
-    this.selectedRepairId = "none";
-    this.sealedPackage = null;
-    this.peerSource = "cached_preview";
-    this.restoredPeer = false;
-    this.peerCutsMeta = structuredClone(FALLBACK_PRODUCER_CUTS);
-    this.version += 1;
-    this.saveDraft(true);
-    await this.recomputeRedactions();
-    this.setFeedback("Original edits restored. You can choose new sentences to keep private.", "ok");
-  }
+  get protectedQuotes() { return fixture.cues.filter(c => this.protections.has(c.id)); }
+  get withdrawnIntervals() { return fixture.cues.filter(c => this.withdrawals.has(c.id)).map(bounds); }
+  getPublicTerms() { return readPublicTerms(); }
 
   ensureMasterLoaded() {
-    return this.loading ??= this.loadMaster().catch(error => {
-      this.loading = null;
-      throw error;
-    });
+    return this.loading ??= this.loadMaster();
   }
 
   async loadMaster() {
-    if (typeof window === "undefined" || typeof fetch !== "function") {
-      this.masterWav = buildNodeFallbackMaster();
-      this.masterPeaks = computeWaveformPeaks(this.masterWav.samples, 280);
-      await this.recomputeRedactions();
-      return this.masterWav;
+    const url = new URL("../" + fixture.mediaPath, import.meta.url);
+    let bytes;
+    if (url.protocol === "file:" && typeof process !== "undefined" && process.versions?.node) {
+      bytes = await (await import("node:fs/promises")).readFile(url);
+    } else {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("The school vote recording is unavailable.");
+      bytes = await response.arrayBuffer();
     }
-
-    const res = await fetch(INTERVIEW_FIXTURE.mediaPath);
-    if (!res.ok) {
-      throw new Error(`Could not load master WAV (${res.status}).`);
-    }
-    const buf = await res.arrayBuffer();
-    this.sourceFingerprint = await sha256BytesHex(buf);
-    this.masterWav = parsePcm16MonoWav(buf, { expectedSampleRate: SAMPLE_RATE });
-    this.restoreDraft();
+    this.masterWav = parsePcm16MonoWav(bytes);
+    if (this.masterWav.sampleCount !== fixture.totalSamples) throw new Error("The recording length changed.");
     this.masterPeaks = computeWaveformPeaks(this.masterWav.samples, 280);
-
-    const player = document.querySelector("#master-audio-player");
-    if (player) {
-      if (this.masterUrl) URL.revokeObjectURL(this.masterUrl);
-      this.masterUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
-      player.src = this.masterUrl;
+    if (typeof document !== "undefined") {
+      this.masterUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      const audio = byId("master-audio-player");
+      if (audio) audio.src = this.masterUrl;
+      this.restoreDraft();
     }
-    const waveStatus = document.querySelector("#master-wave-status");
-    if (waveStatus) {
-      waveStatus.textContent = `Original tape · ${this.masterWav.durationSec.toFixed(1)} s`;
-    }
-    const metaBadge = document.querySelector("#master-meta-badge");
-    if (metaBadge) {
-      metaBadge.textContent = "Hidden file tags: stripped clean (0 on export)";
-    }
+    this.pair = await buildListeningPair(this.masterWav);
     await this.recomputeRedactions();
     return this.masterWav;
   }
 
-  buildEffectiveCutPlans(repairId = this.selectedRepairId) {
-    const baseCuts = this.peerCutsMeta.cuts.map((c) => ({
-      ...c,
-      clips: c.clips.map((cl) => ({ ...cl })),
-    }));
-    const repair = INTERVIEW_FIXTURE.repairOptions[repairId] || INTERVIEW_FIXTURE.repairOptions.none;
-
-    if (repair.holdCutId) {
-      return baseCuts.filter((c) => c.cutId !== repair.holdCutId);
-    }
-    if (repair.replacementClip) {
-      for (const cut of baseCuts) {
-        if (cut.cutId === "promo_teaser") {
-          // Replace the withdrawn mid-interview hook with the narrator-approved clip.
-          const closingClip = cut.clips.find((cl) => cl.clipId !== "teaser_hook_mid") || cut.clips[cut.clips.length - 1];
-          cut.clips = [
-            { ...repair.replacementClip },
-            { ...closingClip },
-          ];
-        }
-      }
-    }
-    return baseCuts;
+  // Only public draft choices, never source audio, BYO state, private fields or write locks.
+  saveDraft() {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(draftKey, JSON.stringify({
+        version: this.version, withdrawn: [...this.withdrawals], protected: [...this.protections],
+        keepPreview: this.keepPreview, repair: this.repair, headline: this.headline,
+        stalePodcast: this.stalePodcast,
+        podcast: this.plans.northquay.revision === 3 ? this.plans.northquay : undefined,
+      }));
+    } catch { this.warnDraft("Draft saving is unavailable. Download your cleared clips before leaving."); }
   }
 
-  getWithdrawnIntervalsArray(overrideCue = null) {
-    const map = new Map();
-    for (const [k, v] of this.withdrawals.entries()) {
-      map.set(k, new Set(v));
-    }
-    if (overrideCue) {
-      if (overrideCue.withdrawn) {
-        map.set(overrideCue.cueId, new Set(overrideCue.purposes));
-      } else {
-        map.delete(overrideCue.cueId);
+  warnDraft(message) {
+    const warning = byId("draft-warning");
+    if (warning) { warning.hidden = false; warning.textContent = message; }
+  }
+
+  restoreDraft() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(draftKey));
+      if (!saved) return;
+      const valid = list => Array.isArray(list) && list.every(id => fixture.cues.some(c => c.id === id));
+      if (!valid(saved.withdrawn) || !valid(saved.protected) ||
+          !Number.isSafeInteger(saved.version) || saved.version < 0) throw new Error();
+      const podcast = saved.podcast ? vettedPlan("northquay", saved.podcast) : null;
+      this.version = saved.version;
+      this.withdrawals = new Set(saved.withdrawn);
+      this.protections = new Set(saved.protected);
+      this.keepPreview = saved.keepPreview === true;
+      if (podcast) this.plans.northquay = { ...podcast, source: "saved_preview" };
+      if (saved.repair && validateCutlineTrims(saved.repair.trims).ok) {
+        this.repair = { source: /Cutline$/.test(saved.repair.source) ? "Saved Cutline" : "Saved local",
+          trims: saved.repair.trims.map(({ start, end }) => ({ start, end })) };
       }
-    }
-    const list = [];
-    for (const cue of INTERVIEW_FIXTURE.cues) {
-      const purposes = map.get(cue.id);
-      if (purposes && purposes.size > 0) {
-        list.push({
-          cueId: cue.id,
-          startSample: cue.startSample,
-          endSample: cue.endSample,
-          purposes: Array.from(purposes),
-        });
+      this.headline = saved.headline === true && Boolean(podcast);
+      this.stalePodcast = saved.stalePodcast === true;
+    } catch { this.warnDraft("Couldn’t restore the last draft. Review the sentence choices before sending."); }
+  }
+
+  async resetEdits() {
+    if (this.localEditor?.active) return this.localEditor.reset();
+    this.withdrawals.clear();
+    this.protections = new Set(fixture.cues.filter(c => c.defaultProtected).map(c => c.id));
+    this.keepPreview = this.repair = this.headline = this.offerLocal = false;
+    this.cutlineNote = "";
+    await this.changed();
+    this.setFeedback("Sentence choices reset. Publisher revisions and delivery receipts are unchanged.", "ok");
+  }
+
+  async evaluate(target, withdrawn = this.withdrawnIntervals, protectedQuotes = this.protectedQuotes) {
+    const cuts = await Promise.all(this.plans[target].cuts.map(plan => {
+      const trims = plan.cutId === "radio_bulletin" ? this.repair?.trims :
+        plan.cutId === "social_headline" && this.headline ? localTrims : null;
+      if (trims) {
+        const validated = validateCutlineTrims(trims, protectedQuotes);
+        if (!validated.ok) throw new Error(validated.reason);
+        plan = { ...plan, clips: validated.clips };
       }
-    }
-    return list;
+      return checkCut(this.masterWav, fixture.cues, plan, withdrawn, protectedQuotes, fixture.allowedPurposes);
+    }));
+    return { cuts, ready: cuts.every(c => c.ready) && !(target === "northquay" && this.stalePodcast) };
   }
 
   async recomputeRedactions() {
-    if (!this.masterWav) return null;
-    const cutPlans = this.buildEffectiveCutPlans(this.selectedRepairId);
-    const version = this.version;
-    this.redactionResult = null;
-    const result = await redactAllCuts({
-      masterWav: this.masterWav,
-      masterCues: INTERVIEW_FIXTURE.cues,
-      cutPlans,
-      withdrawnIntervals: this.getWithdrawnIntervalsArray(),
-      allowedPurposes: INTERVIEW_FIXTURE.allowedPurposes,
-    });
-    if (version !== this.version) return null;
-    this.redactionResult = result;
-    if (typeof document !== "undefined") {
-      this.renderAll();
+    const serial = ++this.checkNumber;
+    this.checking = true;
+    byId("publishers-grid")?.setAttribute("aria-busy", "true");
+    if (!this.localEditor?.active) {
+      // A pending rebuild invalidates the previous downloads immediately.
+      for (const { id } of Object.values(peers)) {
+        for (const ext of ["wav", "vtt"]) byId(id + "-download-" + ext)?.removeAttribute("href");
+      }
     }
-    return this.redactionResult;
+    this.syncWitnessUi();
+    try {
+      const results = await Promise.all(targets.map(t => this.evaluate(t)));
+      if (serial === this.checkNumber) this.results = Object.fromEntries(targets.map((t, i) => [t, results[i]]));
+    } catch (error) {
+      if (serial === this.checkNumber) this.results = {};
+      throw error;
+    } finally {
+      if (serial === this.checkNumber) {
+        this.checking = false;
+        byId("publishers-grid")?.setAttribute("aria-busy", "false");
+        this.renderAll();
+      }
+    }
   }
 
-  getPublicTerms() {
-    return {
-      ok: true,
-      vaultName: "Only These Seconds — Narrator Vault",
-      vocabularyVersion: "ots-rights/v1",
-      handoffProtocol: "ots-handoff/v1",
-      sampleRate: SAMPLE_RATE,
-      supportedPurposes: [...INTERVIEW_FIXTURE.allowedPurposes],
-      metadataChunksAllowedOnExport: 0,
-      privacyBoundary: "Original recording, archive ID, legal identity and private notes stay in the vault.",
-    };
+  async changed(affected = targets) {
+    this.version++;
+    for (const t of affected) delete this.seals[t];
+    this.saveDraft();
+    await this.recomputeRedactions();
   }
 
-  toolCue(cue, purposes = this.withdrawals.get(cue.id)) {
-    const { id, startSec, endSec, durationSec, sensitivity } = cue;
-    const withdrawnPurposes = Array.from(purposes || []);
-    const textRedacted = sensitivity !== "public" || withdrawnPurposes.length > 0;
-    const reusedInCuts = this.peerCutsMeta.cuts
-      .filter(cut => cut.clips.some(cl => cl.startSample < cue.endSample && cl.endSample > cue.startSample))
-      .map(cut => cut.cutId);
-    return { id, startSec, endSec, durationSec, sensitivity, withdrawnPurposes, reusedInCuts,
-      textRedacted, text: textRedacted ? privateText : cue.text };
+  describeCuts(result) {
+    return result?.cuts.map(c => ({
+      cutId: c.cutId, purpose: c.purpose, ready: c.ready, reason: c.reason, verdict: c.check.verdict,
+      keptSamples: c.keptSamples, outputDurationSec: c.outputDurationSec, excisedSamples: c.excisedSamples,
+      survivingForbiddenSamples: c.survivingForbiddenSamples, durationConstraintMet: c.durationConstraintMet,
+    })) ?? [];
   }
 
   getState() {
-    if (this.localEditor?.active) return localOnly;
-    const cues = INTERVIEW_FIXTURE.cues.map(cue => this.toolCue(cue));
-
-    const cutsSummary = (this.redactionResult?.cuts || []).map((c) => ({
-      cutId: c.cutId,
-      title: c.title,
-      purpose: c.purpose,
-      cutRevision: c.cutRevision,
-      originalDurationSec: c.originalDurationSec,
-      outputDurationSec: c.outputDurationSec,
-      minDurationSec: c.minDurationSec,
-      durationConstraintMet: c.durationConstraintMet,
-      durationShortfallSec: c.durationShortfallSec,
-      excisedSamples: c.excisedSamples,
-      survivingForbiddenSamples: c.survivingForbiddenSamples,
-      metadataChunksPresent: c.metadataChunksPresent,
-      wavSha256Prefix: c.wavSha256 ? c.wavSha256.slice(0, 16) : null,
-      mappedCueCount: c.mappedCues?.length || 0,
-    }));
-
-    const witnessSnap = this.witness ? this.witness.getSnapshot() : null;
-    const lockedUnknown = witnessSnap?.intents.find((i) => i.state === "unknown") || null;
-
-    return {
-      ok: true,
-      interviewId: INTERVIEW_FIXTURE.interviewId,
-      title: INTERVIEW_FIXTURE.title,
-      sampleRate: SAMPLE_RATE,
-      totalSamples: INTERVIEW_FIXTURE.totalSamples,
-      durationSec: INTERVIEW_FIXTURE.durationSec,
-      version: this.version,
-      peerStudioName: SITE_CONFIG.peerLabel,
-      peerStudioLink: SITE_CONFIG.peerPageUrl,
-      peerCutSource: this.peerSource,
-      studioRevision: this.peerCutsMeta.revision,
-      termsVersion: this.peerCutsMeta.termsVersion,
-      selectedRepairId: this.selectedRepairId,
-      heldCutIds: this.selectedRepairId === "hold_teaser" ? ["promo_teaser"] : [],
-      cues,
-      cuts: cutsSummary,
-      summary: this.redactionResult?.summary || null,
-      repairOptions: Object.values(INTERVIEW_FIXTURE.repairOptions).map((r) => ({
-        id: r.id,
-        label: r.label,
-        summary: r.replacementClip ? "Replace the trailer opening with the selected approved sentence." : r.summary,
-      })),
-      sealedPackage: this.sealedPackage
-        ? {
-            packageId: this.sealedPackage.packageId,
-            releaseScope: this.sealedPackage.releaseScope,
-            cutCount: this.sealedPackage.publicPayload.cuts.length,
-            totalExcisedSamples: this.sealedPackage.publicPayload.totalExcisedSamples,
-            readyForTopLevelHandoff: true,
-          }
-        : null,
-      lockedUnknownIntentId: lockedUnknown?.intentId || null,
-      privacyGuarantee: "Master audio, archive handle, and private embargo rationale are omitted from tool results and never cross origins.",
-    };
+    if (this.localEditor?.active) return privateRecording;
+    const publishers = {};
+    for (const target of targets) {
+      const plan = this.plans[target];
+      publishers[target] = {
+        revision: plan.revision, source: plan.source, name: peers[target].label,
+        network: peers[target].network, ready: !this.checking && !!this.results[target]?.ready,
+        cuts: this.describeCuts(this.results[target]), sealed: !!this.seals[target],
+        delivery: this.intents(target)[0]?.state ?? "not_sent",
+      };
+    }
+    return { ok: true, version: this.version, publishers, radioRepair: this.repair?.source ?? null,
+      cues: fixture.cues.map(c => ({
+        id: c.id, ...bounds(c), protected: this.protections.has(c.id), withdrawn: this.withdrawals.has(c.id),
+        textRedacted: this.withdrawals.has(c.id), text: this.withdrawals.has(c.id) ? "[Withdrawn]" : c.text,
+      })) };
   }
 
-  async previewWithdrawal(args = {}) {
-    if (this.localEditor?.active) return localOnly;
+  async previewWithdrawal({ cueId } = {}) {
     await this.ensureMasterLoaded();
-    const cue = INTERVIEW_FIXTURE.cues.find((c) => c.id === args.cueId);
-    if (!cue) {
-      return { ok: false, field: "cueId", reason: `Unknown cue "${args.cueId}".` };
+    if (this.localEditor?.active) return privateRecording;
+    const cue = fixture.cues.find(c => c.id === cueId);
+    if (!cue) return refuse("Unknown sentence.");
+    const publishers = {};
+    for (const target of targets) {
+      publishers[target] = this.describeCuts(await this.evaluate(target, [...this.withdrawnIntervals, bounds(cue)]));
     }
-    const purposes = Array.isArray(args.purposes) && args.purposes.length
-      ? args.purposes
-      : ["radio_documentary", "promo_teaser"];
-    for (const p of purposes) {
-      if (!INTERVIEW_FIXTURE.allowedPurposes.includes(p)) {
-        return { ok: false, field: "purposes", reason: `Unknown purpose "${p}".` };
-      }
-    }
+    return { ok: true, dryRun: true, cueId, publishers };
+  }
 
-    const preview = await redactAllCuts({
-      masterWav: this.masterWav,
-      masterCues: INTERVIEW_FIXTURE.cues,
-      cutPlans: this.buildEffectiveCutPlans("none"),
-      withdrawnIntervals: this.getWithdrawnIntervalsArray({ cueId: cue.id, withdrawn: true, purposes }),
-      allowedPurposes: INTERVIEW_FIXTURE.allowedPurposes,
+  async setSentenceWithdrawal({ cueId, withdrawn } = {}) {
+    await this.ensureMasterLoaded();
+    if (this.localEditor?.active) return privateRecording;
+    if (!fixture.cues.some(c => c.id === cueId) || typeof withdrawn !== "boolean") return refuse("Invalid sentence choice.");
+    if (withdrawn) this.withdrawals.add(cueId);
+    else this.withdrawals.delete(cueId);
+    // Keep the prior integrity preference when restoring a withdrawn sentence.
+    await this.changed();
+    this.setFeedback(withdrawn ? "Cut out of every placement and caption." : "Sentence restored. Both editors rechecked.", "ok");
+    return this.getState();
+  }
+
+  async setSentenceProtection({ cueId, protected: keep } = {}) {
+    await this.ensureMasterLoaded();
+    if (this.localEditor?.active) return privateRecording;
+    if (!fixture.cues.some(c => c.id === cueId) || typeof keep !== "boolean") return refuse("Invalid sentence choice.");
+    if (keep) {
+      this.protections.add(cueId);
+      this.withdrawals.delete(cueId);
+    } else this.protections.delete(cueId);
+    if (cueId === quote.id) this.keepPreview = keep;
+    await this.changed();
+    this.setFeedback(keep ? "Keep whole or leave out. Both edits were checked again." : "Protection removed for this sentence.", keep ? "ok" : "warn");
+    return this.getState();
+  }
+
+  openConsentDialog({ title, purpose, destination, payload, approve }) {
+    if (!globalThis.document?.body) return Promise.resolve(false);
+    return new Promise(resolve => {
+      const dialog = element("dialog", "", "assistant-review");
+      const heading = element("h2", title);
+      heading.id = "consent-title";
+      heading.tabIndex = -1;
+      dialog.setAttribute("aria-labelledby", heading.id);
+      const list = element("dl", "");
+      list.append(element("dt", "Destination"), element("dd", destination));
+      if (payload) list.append(element("dt", "Request"), element("dd", payload));
+      list.append(element("dt", "Stays here"), element("dd", "Source file, private notes and personal recordings"));
+      const yes = element("button", approve, "btn");
+      const no = element("button", "Decline", "assistant-decline");
+      yes.onclick = () => dialog.close("approve");
+      no.onclick = () => dialog.close("decline");
+      dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === "approve"); };
+      dialog.append(heading, element("p", purpose), list, yes, no);
+      document.body.append(dialog);
+      dialog.showModal();
+      heading.focus();
     });
-
-    return {
-      ok: true,
-      dryRun: true,
-      cueId: cue.id,
-      cue: this.toolCue(cue, purposes),
-      purposes,
-      summary: preview.summary,
-      cuts: preview.cuts.map((c) => ({
-        cutId: c.cutId,
-        title: c.title,
-        originalDurationSec: c.originalDurationSec,
-        outputDurationSec: c.outputDurationSec,
-        excisedSamples: c.excisedSamples,
-        survivingForbiddenSamples: c.survivingForbiddenSamples,
-        durationConstraintMet: c.durationConstraintMet,
-        durationShortfallSec: c.durationShortfallSec,
-      })),
-      recommendedRepairOptions: preview.summary.brokenDurationCuts.length > 0
-        ? [
-            INTERVIEW_FIXTURE.repairOptions.insert_opening,
-            INTERVIEW_FIXTURE.repairOptions.insert_bridge,
-            INTERVIEW_FIXTURE.repairOptions.hold_teaser,
-          ].map((r) => ({ id: r.id, label: r.label }))
-        : [],
-    };
   }
 
-  async setSentenceWithdrawal(args = {}) {
-    if (this.localEditor?.active) return localOnly;
-    await this.ensureMasterLoaded();
-    const cue = INTERVIEW_FIXTURE.cues.find((c) => c.id === args.cueId);
-    if (!cue) {
-      return { ok: false, field: "cueId", reason: `Unknown cue "${args.cueId}".` };
-    }
-    if (typeof args.withdrawn !== "boolean") {
-      return { ok: false, field: "withdrawn", reason: "withdrawn must be true or false." };
-    }
-    const purposes = Array.isArray(args.purposes) && args.purposes.length
-      ? args.purposes
-      : ["radio_documentary", "promo_teaser"];
-    for (const p of purposes) {
-      if (!INTERVIEW_FIXTURE.allowedPurposes.includes(p)) {
-        return { ok: false, field: "purposes", reason: `Unknown purpose "${p}".` };
+  attachCustomsGuard(guard) {
+    this.customsGuard = guard;
+    setText("customs-guard-pill", "Agent Customs · Strict checks on");
+  }
+
+  observe(data) {
+    this.witness?.recordObservation(data).catch(() => this.warnDraft("Couldn’t save this activity entry."));
+  }
+
+  async readBridge(peer, args) {
+    // Never downgrade a guard rejection to a direct call. A page without the
+    // assistant can still request a fixed, read-only action by explicit consent.
+    await globalThis.window?.__otsCustomsReady;
+    if (this.localEditor?.active) throw new Error("Local only.");
+    const { ActionBridgeClient } = await import("../runtime/action-transport.js");
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    let client;
+    try {
+      let reply;
+      const allowed = catalog => Array.isArray(catalog) && catalog.some(a =>
+        a.name === peer.action && a.effect === "read" && a.availability === "bridge");
+      if (this.customsGuard) {
+        const session = await this.customsGuard.openPartner(peer.network, { ActionBridgeClient, signal });
+        if (session.network !== peer.network || session.bridge !== peer.bridge || !allowed(session.actions)) {
+          throw new Error("Unexpected partner or action.");
+        }
+        reply = await session.call(peer.action, args, { slyData: {}, signal });
+      } else {
+        client = new ActionBridgeClient(peer.bridge, peer.label);
+        signal.addEventListener("abort", () => client.dispose(), { once: true });
+        await client.connect(false, signal);
+        if (!allowed(await client.request("catalog"))) throw new Error("No matching read-only action.");
+        reply = await client.request("execute", { name: peer.action, args, requestId: crypto.randomUUID(), slyData: {} });
       }
+      this.observe({ kind: "partner_read", contacted: true, contactedOrigin: new URL(peer.bridge).origin,
+        consent: "approved", action: peer.action, guarded: Boolean(this.customsGuard) });
+      return reply;
+    } finally {
+      clearTimeout(timeout);
+      client?.dispose();
     }
-
-    if (args.withdrawn) {
-      this.withdrawals.set(cue.id, new Set(purposes));
-    } else {
-      this.withdrawals.delete(cue.id);
-      if (cue.id === "cue-3") this.selectedRepairId = "none";
-    }
-    this.sealedPackage = null;
-    this.version += 1;
-    this.saveDraft();
-    if (!await this.recomputeRedactions()) return { ok: false, reason: "A newer edit replaced this one." };
-
-    const state = this.getState();
-    this.setFeedback(
-      args.withdrawn
-        ? `${sentence(cue)} is private in the selected edits. ${state.summary.totalExcisedSec.toFixed(2)} s removed across all edits.${state.summary.brokenDurationCuts.length ? " Check the length of the edits below." : ""}`
-        : `${sentence(cue)} restored. You can hear it in the original edits again.`,
-      args.withdrawn && state.summary.brokenDurationCuts.length ? "warn" : "ok",
-    );
-    return {
-      ok: true,
-      cueId: cue.id,
-      cue: this.toolCue(cue),
-      withdrawn: args.withdrawn,
-      purposes,
-      version: this.version,
-      summary: state.summary,
-      cuts: state.cuts,
-      repairNeeded: state.summary.brokenDurationCuts.length > 0,
-    };
   }
 
-  async applyRepair(repairId) {
-    if (this.localEditor?.active) return localOnly;
+  async checkPublishers() {
     await this.ensureMasterLoaded();
-    if (!Object.hasOwn(INTERVIEW_FIXTURE.repairOptions, repairId)) {
-      return {
-        ok: false,
-        field: "repairId",
-        reason: `Unknown repair option "${repairId}". Choose insert_opening, insert_bridge, hold_teaser, or none.`,
-      };
+    if (this.localEditor?.active) return privateRecording;
+    const consent = await this.openConsentDialog({
+      title: "Check both editors?", purpose: "Request their public edit plans. Your browser checks the sound and captions here. No words or audio go out.",
+      destination: peers.harborlight.origin + " and " + peers.northquay.origin,
+      payload: JSON.stringify({ edition: "all" }), approve: "Check both editors",
+    });
+    if (!consent) return this.declined();
+    const version = this.version;
+    const reads = await Promise.allSettled(targets.map(async t => {
+      const plan = await this.readBridge(peers[t], { edition: "all" });
+      // A partitioned iframe may report the default after a first-party
+      // Rev 3 read. Do not silently downgrade a known newer revision.
+      if (t === "northquay" && plan?.revisionSource === "published_default" &&
+          (this.plans[t].revision === 3 || this.stalePodcast)) {
+        throw new Error("Refresh first-party revision.");
+      }
+      return vettedPlan(t, plan);
+    }));
+    if (version !== this.version || this.localEditor?.active) return refuse("The draft changed during the check.");
+    const updated = [], failed = [];
+    for (const [i, r] of reads.entries()) {
+      const t = targets[i];
+      if (r.status === "rejected") {
+        failed.push(peers[t].label);
+        this.plans[t] = { ...this.plans[t], source: "saved_preview" };
+        continue;
+      }
+      if (t === "northquay") this.stalePodcast = false;
+      if (this.plans[t].revision !== r.value.revision) this.headline = false;
+      this.plans[t] = r.value;
+      updated.push(t);
     }
-    this.selectedRepairId = repairId;
-    this.sealedPackage = null;
-    this.version += 1;
-    this.saveDraft();
-    if (!await this.recomputeRedactions()) return { ok: false, reason: "A newer edit replaced this one." };
-
-    const opt = INTERVIEW_FIXTURE.repairOptions[repairId];
-    const state = this.getState();
-    const short = state.summary.brokenDurationCuts.length > 0;
-    this.setFeedback(short ? "An edit is still too short. Try another opening or restore a sentence."
-      : "Your edits fit the studio’s time slots. Listen below before sending.", short ? "warn" : "ok");
-    return {
-      ok: true,
-      repairId,
-      label: opt.label,
-      version: this.version,
-      summary: state.summary,
-      cuts: state.cuts,
-    };
+    if (updated.length) await this.changed(updated);
+    else this.renderAll();
+    const message = failed.length ? "Couldn’t verify " + failed.join(" or ") + ". Its previous preview is unchanged." :
+      "Both plans checked. Use Refresh live revision to check Northquay in its own window.";
+    this.setFeedback(message, failed.length ? "warn" : "ok");
+    return { ok: !failed.length, reason: message, publishers: this.getState().publishers };
   }
 
-  checkReleasePackage(args = {}) {
-    if (this.localEditor?.active) return localOnly;
-    if (!args || typeof args !== "object") {
-      return { ok: false, reason: "Missing release package arguments." };
-    }
-    if (!Number.isInteger(args.expectedVersion) || args.expectedVersion !== this.version) {
-      return {
-        ok: false,
-        field: "expectedVersion",
-        reason: `Stale vault version ${args.expectedVersion}; current version is ${this.version}. Read website_get_vault_state again in this turn.`,
+  // Storage partitioning can hide an editor's first-party revision from the
+  // bridge. This explicit, read-only popup accepts only that window's reply.
+  readPodcastWindow() {
+    return new Promise((resolve, reject) => {
+      const peer = peers.northquay;
+      const popup = window.open(peer.handoff + "#revision", "_blank", "popup,width=600,height=480");
+      if (!popup) return reject(new Error("Popup blocked."));
+      const cleanup = () => { clearTimeout(deadline); window.removeEventListener("message", receive); };
+      const receive = event => {
+        if (event.origin !== peer.origin || event.source !== popup ||
+            event.data?.protocol !== HANDOFF_PROTOCOL || event.data?.type !== "syndicate_plan") return;
+        cleanup();
+        resolve(event.data.plan);
       };
-    }
-    const scope = args.releaseScope || "all_compliant_cuts";
-    if (!["all_compliant_cuts", "documentary_only"].includes(scope)) {
-      return { ok: false, field: "releaseScope", reason: `Unsupported releaseScope "${scope}".` };
-    }
-    const witnessSnap = this.witness ? this.witness.getSnapshot() : null;
-    const unknownLock = witnessSnap?.intents.find((i) => i.state === "unknown");
-    if (unknownLock) {
-      return {
-        ok: false,
-        reason: "Send is locked while a reply is missing. Choose “Check studio status” first.",
-      };
-    }
-    const activeCuts = (this.redactionResult?.cuts || []).filter((c) =>
-      scope === "documentary_only" ? c.cutId === "radio_feature" : true,
-    );
-    if (!activeCuts.length) {
-      return { ok: false, reason: "No cuts available to release." };
-    }
-    const broken = activeCuts.filter((c) => !c.durationConstraintMet);
-    if (broken.length > 0) {
-      return {
-        ok: false,
-        reason: `${cutName(broken[0])} is ${broken[0].outputDurationSec.toFixed(2)} s (below ${broken[0].minDurationSec}s minimum). Choose a repair or restore a sentence.`,
-      };
-    }
-    const forbiddenLeft = activeCuts.reduce((acc, c) => acc + c.survivingForbiddenSamples, 0);
-    if (forbiddenLeft !== 0) {
-      return { ok: false, reason: `Invariant failure: ${forbiddenLeft} forbidden samples remain.` };
-    }
+      const deadline = setTimeout(() => { cleanup(); reject(new Error("Revision check timed out.")); }, 15000);
+      window.addEventListener("message", receive);
+    });
+  }
 
-    const attribution = typeof args.attribution === "string" && args.attribution.trim()
-      ? args.attribution.trim().slice(0, 120)
-      : this.peerCutsMeta.attributionRequired;
+  async refreshPodcast() {
+    await this.ensureMasterLoaded();
+    if (this.localEditor?.active) return privateRecording;
+    if (!await this.openConsentDialog({ title: "Check Northquay’s current revision?",
+      purpose: "Open Northquay in a separate window to read its current plan. No recording or captions are sent.",
+      destination: peers.northquay.origin, approve: "Open revision check" })) return this.declined();
+    const version = this.version;
+    try {
+      const plan = vettedPlan("northquay", await this.readPodcastWindow());
+      if (this.localEditor?.active || this.version !== version) return refuse("The draft changed during the check.");
+      this.plans.northquay = { ...plan, source: "live_first_party" };
+      this.stalePodcast = false;
+      this.headline = false;
+      await this.changed(["northquay"]);
+      this.setFeedback("Northquay confirmed Rev " + plan.revision + ". All requested cuts checked.", "ok");
+      return { ok: true, ...this.getState().publishers.northquay };
+    } catch {
+      const reason = "Couldn’t check Northquay. Allow its revision window and try again.";
+      this.setFeedback(reason, "err");
+      return refuse(reason);
+    }
+  }
 
-    return {
-      ok: true,
-      expectedVersion: this.version,
-      releaseScope: scope,
-      attribution,
-      activeCuts,
-      totalExcisedSamples: this.redactionResult.summary.totalExcisedSamples,
-      studioOrigin: SITE_CONFIG.peerOrigin,
-      editionId: this.peerCutsMeta.editionId,
-      studioRevision: this.peerCutsMeta.revision,
+  declined() {
+    const reason = "Request declined. No editor or partner was contacted.";
+    this.observe({ kind: "consent_declined", contacted: false, consent: "denied" });
+    this.setFeedback(reason, "warn");
+    return { ...refuse(reason), declined: true };
+  }
+
+  async askCutline() {
+    await this.ensureMasterLoaded();
+    if (this.localEditor?.active) return privateRecording;
+    const consent = await this.openConsentDialog({
+      title: "Ask Cutline to trim pauses?", destination: cutline.bridge,
+      purpose: "Only these times go to Cutline. No words, audio or caption files. We’ll check every suggested gap here.",
+      payload: JSON.stringify(CUTLINE_PAYLOAD), approve: "Send timings only",
+    });
+    if (!consent) return this.declined();
+    const version = this.version;
+    setText("cutline-status-note", "Waiting for Cutline’s suggested pauses…");
+    let reply;
+    try { reply = await this.readBridge(cutline, CUTLINE_PAYLOAD); }
+    catch { return this.offerFallback("Cutline couldn’t be reached or verified."); }
+    if (this.localEditor?.active || this.version !== version) return this.offerFallback("The draft changed. Suggestions discarded.");
+    const trims = Array.isArray(reply) ? reply : reply?.ok === true ? reply.trims : null;
+    return this.applyPauseTrims(trims ?? null, "Cutline");
+  }
+
+  offerFallback(reason) {
+    this.offerLocal = true;
+    this.cutlineNote = reason + " No new trim was applied. You can use the local pause trim instead.";
+    this.renderRepairControls();
+    this.setFeedback(this.cutlineNote, "warn");
+    return refuse(this.cutlineNote);
+  }
+
+  async applyPauseTrims(trims = localTrims, source = "Local") {
+    await this.ensureMasterLoaded();
+    if (this.localEditor?.active) return privateRecording;
+    const check = validateCutlineTrims(trims, this.protectedQuotes);
+    if (!check.ok) return this.offerFallback(check.reason);
+    this.repair = { source, trims: trims.map(({ start, end }) => ({ start, end })) };
+    this.offerLocal = false;
+    this.cutlineNote = "";
+    await this.changed(["harborlight"]);
+    const result = this.results.harborlight;
+    const cut = result.cuts[0];
+    const message = source + " pause trim · " + durationLabel(cut.outputDurationSec) + " · " + cut.reason;
+    this.setFeedback(message, result.ready ? "ok" : "warn");
+    return { ...this.describeCuts(result)[0], ok: result.ready, source, reason: message };
+  }
+
+  // Write Witness scopes locks by caller, owner, action family and edition.
+  // One journal gives the receipt drawer a combined view without sharing a
+  // seal, version counter, media attachment or recovery request across owners.
+  initWitness() {
+    return this.witnessReady ??= this.startWitness();
+  }
+
+  async startWitness() {
+    if (typeof window !== "undefined" && !globalThis.indexedDB) throw new Error("Persistent storage is unavailable.");
+    const exchange = (mode, request) => {
+      const target = targets.find(t => peers[t].origin === request.proposal.owner &&
+        peers[t].network === request.proposal.network && peers[t].preview.editionId === request.proposal.resourceRef);
+      if (!target) throw new Error("Unknown publisher.");
+      const peer = peers[target];
+      const envelope = { intentId: request.intentId, idempotencyKey: request.idempotencyKey };
+      if (mode === "commit") {
+        const seal = this.seals[target];
+        if (!seal || seal.digest !== request.payloadDigest || this.localEditor?.active) throw new Error("Seal changed.");
+        Object.assign(envelope, { payloadDigest: request.payloadDigest, resource: request.resource,
+          expectedVersion: request.expectedVersion, publicPayload: request.payload, mediaCuts: seal.mediaCuts });
+      }
+      return this.handoff({ handoffUrl: peer.handoff, peerOrigin: peer.origin, mode, envelope, signal: request.signal });
     };
+    const witness = createWitness({
+      ...this.storage, timeoutMs: 180000,
+      transport: { name: "sealed-top-level-handoff",
+        sendOnce: req => exchange("commit", req), status: req => exchange("reconcile", req) },
+      ownerVerifier: async (answer, proposal) => {
+        // First key comes through the exact-origin + popup + nonce channel.
+        // Later replies must also match that publisher's previous signed proof.
+        const previous = witness.getSnapshot().intents.find(i => i.owner === proposal.owner &&
+          ["committed", "refused"].includes(i.state));
+        let pin;
+        if (previous) {
+          const proof = await witness.exportProof(previous.intentId);
+          const verified = await witness.verifyProof(proof, { trustedHead: previous.head });
+          if (!verified.ownerVerified) return false;
+          pin = proof.events.at(-1).data.ownerEvidence.publicKeyJwk;
+        }
+        // The SDK also checks intent/key, resource, args hash, version and
+        // mutation flag before it can append a terminal state and unlock.
+        return verifyOwnerSignature(answer?.receipt, pin);
+      },
+    });
+    await witness.resume();
+    this.witness = witness;
+    witness.subscribe(() => this.syncWitnessUi());
+    return witness;
+  }
+
+  intents(target) {
+    return this.witness?.getSnapshot().intents.filter(i => i.owner === peers[target].origin &&
+      i.resourceRef === peers[target].preview.editionId) ?? [];
+  }
+
+  alreadySaved(target) {
+    const saved = this.intents(target).find(i => i.state === "committed");
+    const result = this.results[target];
+    if (!saved || !result || saved.peerRevision !== this.plans[target].revision) return false;
+    const sent = saved.publicArgs.cuts;
+    return sent.length === result.cuts.length && sent.every((c, i) => c.cutId === result.cuts[i].cutId &&
+      c.wavSha256 === result.cuts[i].wavSha256 && c.vttSha256 === result.cuts[i].vttSha256);
+  }
+
+  checkReleasePackage({ targetPublisher: target, expectedVersion } = {}) {
+    if (this.localEditor?.active) return privateRecording;
+    if (!targets.includes(target)) return refuse("Choose harborlight or northquay.");
+    if (target === "northquay" && this.stalePodcast) return refuse("Refresh Northquay’s live revision before approving.");
+    if (expectedVersion !== this.version) return refuse("Stale vault version. Review the latest checks.");
+    if (this.checking || !this.results[target]) return refuse("Wait for the checks to finish.");
+    const plan = this.plans[target], activeCuts = this.results[target].cuts;
+    if (this.intents(target).some(i => ["dispatching", "unknown"].includes(i.state))) {
+      return { ...refuse("Check this publisher’s signed receipt before sending again."), locked: true };
+    }
+    if (this.alreadySaved(target)) return refuse("This publisher already saved these files.");
+    if (!activeCuts.length || activeCuts.length !== plan.cuts.length) return refuse("Incomplete revision.");
+    for (const [i, c] of activeCuts.entries()) {
+      const slot = plan.cuts[i];
+      if (!c.ready) return refuse(c.reason);
+      if (c.cutId !== slot.cutId || c.purpose !== slot.purpose || c.cutRevision !== plan.revision ||
+          c.keptSamples < slot.minDurationSec * SAMPLE_RATE || c.keptSamples > slot.maxDurationSec * SAMPLE_RATE ||
+          c.survivingForbiddenSamples !== 0 || c.metadataChunksPresent !== 0 ||
+          c.outputSegments.some(seg => this.withdrawnIntervals.some(w =>
+            seg.sourceStartSample < w.endSample && w.startSample < seg.sourceEndSample))) return refuse("Cut failed release checks.");
+      const verified = verifyProtectedQuotes({ masterWav: this.masterWav, masterCues: fixture.cues,
+        protectedQuotes: this.protectedQuotes, redactionResult: c });
+      if (!verified.ok) return refuse(verified.reason);
+    }
+    return { ok: true, targetPublisher: target, expectedVersion, activeCuts,
+      studioOrigin: peers[target].origin, editionId: plan.editionId, studioRevision: plan.revision,
+      attribution: plan.attributionRequired, termsVersion: plan.termsVersion,
+      totalExcisedSamples: activeCuts.reduce((sum, c) => sum + c.excisedSamples, 0) };
   }
 
   async prepareReleasePackage(args) {
     await this.ensureMasterLoaded();
+    if (this.localEditor?.active) return privateRecording;
+    await this.initWitness();
     const check = this.checkReleasePackage(args);
     if (!check.ok) return check;
-
-    const packageId = `OTS-PKG-${String(this.version).padStart(3, "0")}-${check.activeCuts[0].wavSha256.slice(0, 8)}`;
-    const publicPayload = {
-      packageId,
-      editionId: check.editionId,
-      studioRevision: check.studioRevision,
-      termsVersion: this.peerCutsMeta.termsVersion,
-      releaseScope: check.releaseScope,
-      attribution: check.attribution,
-      repairStrategy: this.selectedRepairId,
-      totalExcisedSamples: check.totalExcisedSamples,
-      survivingForbiddenSamples: 0,
-      metadataChunksPresent: 0,
-      withdrawnCueIds: Array.from(this.withdrawals.keys()).sort(),
-      cuts: check.activeCuts.map((c) => ({
-        cutId: c.cutId,
-        title: c.title,
-        purpose: c.purpose,
-        keptSamples: c.keptSamples,
-        excisedSamples: c.excisedSamples,
-        outputDurationMs: Math.round(c.outputDurationSec * 1000),
-        wavSha256: c.wavSha256,
-        vttSha256: c.vttSha256,
-      })),
-    };
-
-    const mediaCuts = check.activeCuts.map((c) => ({
-      cutId: c.cutId,
-      title: c.title,
-      purpose: c.purpose,
-      outputDurationSec: c.outputDurationSec,
-      wavSha256: c.wavSha256,
-      vttSha256: c.vttSha256,
-      wavBytes: c.wavBytes,
-      vttText: c.vttText,
+    const { targetPublisher: target, activeCuts, editionId, studioRevision, termsVersion, attribution } = check;
+    const mediaCuts = activeCuts.map(c => ({ cutId: c.cutId, wavBytes: c.wavBytes.slice(), vttText: c.vttText }));
+    const cuts = activeCuts.map(c => ({
+      cutId: c.cutId, title: c.title, purpose: c.purpose, keptSamples: c.keptSamples,
+      outputDurationMs: Math.round(c.outputDurationSec * 1000), excisedSamples: c.excisedSamples,
+      clips: c.outputSegments.map(s => ({ startSample: s.sourceStartSample, endSample: s.sourceEndSample })),
+      wavSha256: c.wavSha256, vttSha256: c.vttSha256,
     }));
+    for (const [i, m] of mediaCuts.entries()) {
+      if (await sha256BytesHex(m.wavBytes) !== cuts[i].wavSha256 || await sha256BytesHex(m.vttText) !== cuts[i].vttSha256) {
+        return refuse("A file changed after verification.");
+      }
+    }
+    const packageId = "OTS-" + target + "-" + studioRevision + "-" + (await domainHash("edition/v4", [cuts])).slice(0, 16);
+    const publicPayload = { packageId, editionId, studioRevision, termsVersion, attribution, cuts,
+      protectedQuotes: this.protectedQuotes.map(bounds), survivingForbiddenSamples: 0, metadataChunksPresent: 0 };
+    const digest = await domainHash("args/v1", [publicPayload]);
+    if (args.expectedVersion !== this.version || this.localEditor?.active) return refuse("The draft changed while sealing.");
+    this.seals[target] = { packageId, publicPayload, mediaCuts, digest };
+    this.observe({ kind: "package_sealed", contacted: false, packageId, cutCount: cuts.length });
+    this.syncWitnessUi();
+    return { ok: true, version: this.version, packageId, targetPublisher: target, studioRevision, cutCount: cuts.length,
+      survivingForbiddenSamples: 0, totalExcisedSamples: check.totalExcisedSamples,
+      cuts: cuts.map(c => ({ cutId: c.cutId, wavSha256Prefix: c.wavSha256.slice(0, 16), vttSha256Prefix: c.vttSha256.slice(0, 16) })) };
+  }
 
-    this.sealedPackage = { packageId, releaseScope: check.releaseScope, publicPayload, mediaCuts };
-    this.version += 1;
-
-    if (this.witness) {
-      await this.witness.recordObservation({
-        kind: "package_sealed",
-        contacted: false,
-        contactedOrigin: SITE_CONFIG.selfOrigin,
-        packageId,
-        cutCount: publicPayload.cuts.length,
-        totalExcisedSamples: publicPayload.totalExcisedSamples,
-        sly_data: {
-          allowed: [],
-          blocked: ["archiveHandle", "narratorLegalName", "embargoRationale", "masterWavBytes"],
+  async deliverSealedPackageToStudio(target = "harborlight") {
+    if (this.localEditor?.active) return privateRecording;
+    if (!targets.includes(target)) return refuse("Unknown publisher.");
+    if (this.pending.has(target)) return { ...refuse("Delivery in progress."), locked: true };
+    this.pending.add(target);
+    try {
+      await this.ensureMasterLoaded();
+      const witness = await this.initWitness();
+      const args = { targetPublisher: target, expectedVersion: this.version };
+      const sealed = this.seals[target] ? this.checkReleasePackage(args) : await this.prepareReleasePackage(args);
+      if (!sealed.ok) return sealed;
+      const peer = peers[target], seal = this.seals[target];
+      const payload = seal.publicPayload;
+      const expectedVersion = this.intents(target).find(i => Number.isSafeInteger(i.resultVersion))?.resultVersion ?? 0;
+      const intent = await witness.propose({
+        caller: cfg.selfOrigin, owner: peer.origin, network: peer.network, action: "accept_cleared_edition",
+        effect: "irreversible", resourceRef: payload.editionId, expectedVersion, expiry: Date.now() + 600000,
+        policyHash: await domainHash("policy/v4", [peer.network, payload.termsVersion, payload.protectedQuotes]),
+        peerRevision: payload.studioRevision, publicArgs: payload,
+      });
+      if (intent.state !== "prepared") return { ...refuse("Delivery locked. Check the receipt."), locked: true };
+      // An interrupted review can be resumed only for the same exact files.
+      if (intent.argsHash !== seal.digest) {
+        await witness.reviewAndSend(intent.intentId, { confirmFn: () => false });
+        return refuse("An earlier unsent review was cancelled. Review this draft again.");
+      }
+      const outcome = await witness.reviewAndSend(intent.intentId, {
+        role: "contributor",
+        confirmFn: async review => {
+          const files = review.publicArgs.cuts.map(c =>
+            c.title + " · " + durationLabel(c.keptSamples / SAMPLE_RATE) + " · WAV + VTT").join(", ");
+          const confirmed = await this.openConsentDialog({
+            title: "Send to " + peer.label + "?", destination: review.owner,
+            purpose: "Rev " + review.peerRevision + " · " + files + ". Credit “" + payload.attribution +
+              "”. Confirm the save in the publisher’s window.",
+            payload: payload.packageId, approve: "Approve & send ↗",
+          });
+          return confirmed && !this.localEditor?.active && this.seals[target] === seal && !this.checking;
         },
       });
+      return await this.reportOutcome(target, outcome);
+    } finally {
+      this.pending.delete(target);
+      this.syncWitnessUi();
     }
-
-    if (typeof document !== "undefined") {
-      this.renderAll();
-      this.setFeedback(
-        "Your cleared cuts are sealed. Choose “Send to studio” to review the delivery.",
-        "ok",
-      );
-    }
-
-    return {
-      ok: true,
-      packageId,
-      version: this.version,
-      releaseScope: check.releaseScope,
-      cutCount: publicPayload.cuts.length,
-      totalExcisedSamples: publicPayload.totalExcisedSamples,
-      survivingForbiddenSamples: 0,
-      cuts: publicPayload.cuts.map((c) => ({
-        cutId: c.cutId,
-        wavSha256Prefix: c.wavSha256.slice(0, 16),
-        vttSha256Prefix: c.vttSha256.slice(0, 16),
-      })),
-      nextStep: "Choose Send to studio to open Harborlight Radio’s confirmation window.",
-    };
   }
 
-  /**
-   * Step 1 (Zero-key cross-origin bridge read via Agent Customs guard.openPartner).
-   * Always asks explicit visitor consent BEFORE touching Origin B.
-   */
-  async fetchLiveStudioCutsViaCustoms() {
-    if (this.localEditor?.active) return localOnly;
-    await this.initWitness();
-    const approved = await this.openConsentDialog({
-      title: "Ask Harborlight Radio for its edits?",
-      origin: SITE_CONFIG.peerOrigin,
-      network: SITE_CONFIG.peerNetworkUrl,
-      purpose: "We’ll verify the studio before requesting its edit list and broadcast rules.",
-      outboundPayload: JSON.stringify({ edition: "all" }),
-      stayedLocal: "Your recording, archive ID, private notes and keys",
-    });
+  async reconcileUnknownIntent(intentId = null, target = "harborlight") {
+    if (this.localEditor?.active) return privateRecording;
+    const witness = await this.initWitness();
+    if (intentId) target = targets.find(t => this.intents(t).some(i => i.intentId === intentId));
+    if (!target || !targets.includes(target)) return refuse("Unknown publisher.");
+    const intent = this.intents(target).find(i => i.state === "unknown" && (!intentId || i.intentId === intentId));
+    if (!intent) return { ok: true, none: true };
+    return this.reportOutcome(target, await witness.reconcile(intent.intentId));
+  }
 
-    if (!approved) {
-      await this.witness.recordObservation({
-        kind: "consent_declined",
-        contacted: false,
-        consent: "denied",
-        contactedOrigin: SITE_CONFIG.peerOrigin,
-        network: SITE_CONFIG.peerNetworkUrl,
-        summary: "Narrator declined the request. Nothing was sent to the studio.",
-      });
-      this.setFeedback("You declined. We didn’t contact Harborlight Radio.", "warn");
-      return { ok: false, declined: true };
-    }
-
-    try {
-      if (typeof window !== "undefined") {
-        // The tape module can be interactive while the separate site entry is still loading.
-        if (!window.__otsCustomsReady) await import("../site.js");
-        await window.__otsCustomsReady;
-      }
-      if (!this.customsGuard) throw new Error("Partner verification is unavailable.");
-      const { ActionBridgeClient } = await import("../runtime/action-transport.js");
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(new Error("Partner read timed out (15 s)")), 15000);
-      try {
-        const peer = await this.customsGuard.openPartner(SITE_CONFIG.peerNetworkUrl, {
-          ActionBridgeClient,
-          signal: ctrl.signal,
-        });
-        const offered = peer.actions.filter((a) => a.name === "get_cut_plan" || a.name === "get_release_terms");
-        if (peer.network !== SITE_CONFIG.peerNetworkUrl || offered.some((a) => a.effect !== "read")) {
-          throw new Error("Unexpected partner bridge contract: expected read-only get_cut_plan and get_release_terms.");
+  async reportOutcome(target, outcome) {
+    const label = peers[target].label;
+    let message = {
+      committed: label + " saved this edition. Signed receipt verified.",
+      unknown: label + " hasn’t returned a verified receipt. Sending stays locked after reload. Check what was saved.",
+      refused: label + " signed a refusal. Nothing was saved.",
+      cancelled: "Review cancelled. Nothing sent.",
+    }[outcome.state];
+    if (outcome.state === "refused") {
+      const proof = await this.witness.exportProof(outcome.intentId);
+      const receipt = proof.events.at(-1).data.ownerEvidence;
+      delete this.seals[target];
+      if (target === "northquay" && receipt.reason?.startsWith("STALE_REVISION")) {
+        message = "Northquay refused the older approval. Refresh its live revision before approving again.";
+        if (this.plans.northquay.revision === outcome.peerRevision) {
+          this.stalePodcast = true;
+          await this.changed(["northquay"]);
         }
-        const plan = await peer.call("get_cut_plan", { edition: "all" }, { slyData: {}, signal: ctrl.signal });
-        const terms = await peer.call("get_release_terms", {}, { slyData: {}, signal: ctrl.signal });
-        if (!plan?.ok || !Array.isArray(plan.cuts)) {
-          throw new Error(plan?.reason || "Studio returned invalid cut plan.");
-        }
-        this.peerCutsMeta = {
-          source: "live_peer_bridge",
-          studioName: plan.studioName,
-          editionId: plan.editionId,
-          revision: plan.revision,
-          termsVersion: terms?.termsVersion || plan.termsVersion,
-          attributionRequired: terms?.attributionRequired || plan.attributionRequired,
-          expiryDate: terms?.expiryDate || plan.expiryDate,
-          sampleRate: plan.sampleRate,
-          cuts: plan.cuts,
-        };
-        this.peerSource = "live_origin_b";
-        this.restoredPeer = false;
-        this.sealedPackage = null;
-        this.version += 1;
-        this.saveDraft();
-        await this.recomputeRedactions();
-
-        await this.witness.recordObservation({
-          kind: "peer_read_cleared",
-          contacted: true,
-          consent: "approved",
-          contactedOrigin: SITE_CONFIG.peerOrigin,
-          network: SITE_CONFIG.peerNetworkUrl,
-          customsVerdict: peer.report?.verdict?.code || "CLEARED",
-          actionsCalled: ["get_cut_plan", "get_release_terms"],
-          sly_data: {
-            allowed: [],
-            blocked: ["archiveHandle", "narratorLegalName", "embargoRationale", "masterWavBytes"],
-          },
-        });
-
-        this.setFeedback(
-          "Harborlight Radio verified. Both the documentary and the trailer use Sentence 3.",
-          "ok",
-        );
-        return { ok: true, plan, terms };
-      } finally {
-        clearTimeout(timer);
       }
-    } catch (error) {
-      await this.witness.recordObservation({
-        kind: "peer_read_error",
-        origin: SITE_CONFIG.peerOrigin,
-        error: error.message,
-      });
-      this.setFeedback("Couldn’t check Harborlight Radio. Your current preview is unchanged.", "err");
-      return { ok: false, reason: error.message };
     }
+    this.setFeedback(message, outcome.state === "committed" ? "ok" : "warn");
+    setText("handoff-summary-line", message);
+    return { ...outcome, ok: outcome.state === "committed" };
   }
 
-  /**
-   * Step 3: Deliver the sealed release package to Origin B via oaw-write-witness + top-level handoff.
-   */
-  async deliverSealedPackageToStudio() {
-    if (this.localEditor?.active) return localOnly;
-    await this.initWitness();
-    const snap = this.witness.getSnapshot();
-    const locked = snap.intents.find((i) => i.state === "unknown");
-    if (locked) {
-      this.setFeedback(
-        "Send is locked until you check the studio’s reply.",
-        "err",
-      );
-      return { ok: false, locked: true };
-    }
-
-    if (!this.sealedPackage) {
-      // Auto-seal with narrator confirmation if compliant
-      const autoCheck = this.checkReleasePackage({
-        expectedVersion: this.version,
-        releaseScope: "all_compliant_cuts",
-      });
-      if (!autoCheck.ok) {
-        this.setFeedback(autoCheck.reason, "warn");
-        return autoCheck;
-      }
-      const sealed = await this.prepareReleasePackage({
-        expectedVersion: this.version,
-        releaseScope: "all_compliant_cuts",
-      });
-      if (!sealed.ok) return sealed;
-    }
-
-    const pkg = this.sealedPackage;
-    const proposed = await this.witness.propose({
-      caller: SITE_CONFIG.selfOrigin,
-      owner: SITE_CONFIG.peerOrigin,
-      network: SITE_CONFIG.peerNetworkUrl,
-      action: "accept_cleared_edition",
-      actionFamily: "accept_cleared_edition",
-      effect: "irreversible",
-      resourceRef: pkg.publicPayload.editionId,
-      expectedVersion: this.ownerExpectedVersion,
-      expiry: Date.now() + 10 * 60 * 1000,
-      policyHash: this.policyHash,
-      peerRevision: pkg.publicPayload.studioRevision,
-      publicArgs: pkg.publicPayload,
-    });
-
-    this.activeIntentId = proposed.intentId;
-    if (proposed.reusedLocked && proposed.state === "unknown") {
-      this.setFeedback(
-        "This delivery is locked. Choose “Check studio status” to find out if it was saved.",
-        "err",
-      );
-      return proposed;
-    }
-
-    const outcome = await this.witness.reviewAndSend(proposed.intentId, {
-      role: "narrator",
-      confirmFn: async (review) => this.openConsentDialog({
-        title: "Send these edits to Harborlight Radio?",
-        origin: review.owner,
-        network: review.network,
-        purpose: "The studio will receive the following audio and captions for review. You’ll confirm the save in a separate window.",
-        files: review.publicArgs.cuts.map(c => `${cutName(c)} (${(c.outputDurationMs / 1000).toFixed(2)} s)`).join(", "),
-        credit: review.publicArgs.attribution,
-        includesSentence: this.redactionResult.cuts
-          .filter(cut => review.publicArgs.cuts.some(c => c.cutId === cut.cutId))
-          .some(cut => cut.outputSegments.some(span => span.sourceStartSample < cue3.endSample && span.sourceEndSample > cue3.startSample)),
-        outboundPayload: JSON.stringify({
-          packageId: review.publicArgs.packageId,
-          cuts: review.publicArgs.cuts.map((c) => `${c.cutId}:${c.wavSha256.slice(0, 12)}`),
-          expectedOwnerVersion: review.expectedVersion,
-        }),
-        stayedLocal: "Your original file, pulled audio, archive ID and private notes",
-      }),
-    });
-
-    if (outcome.state === "committed") {
-      this.setFeedback(
-        "Harborlight Radio saved this edition and signed the receipt. Open the Radio Studio to listen.",
-        "ok",
-      );
-    } else if (outcome.state === "unknown") {
-      this.setFeedback(
-        "The studio’s reply is missing. Send stays locked after a reload. Choose “Check studio status” to confirm the save.",
-        "err",
-      );
-    } else if (outcome.state === "refused") {
-      this.setFeedback("Harborlight Radio declined this edition. Nothing was saved.", "warn");
-    } else if (outcome.state === "cancelled") {
-      this.setFeedback("Delivery cancelled. Nothing was sent.", "warn");
-    }
-    return outcome;
+  setFeedback(message, kind = "") {
+    const el = byId("vault-feedback");
+    if (!el) return;
+    el.className = ("status-box " + kind).trim();
+    el.textContent = message;
   }
 
-  async reconcileUnknownIntent(intentId = null) {
-    await this.initWitness();
-    const snap = this.witness.getSnapshot();
-    const target = intentId
-      ? snap.intents.find((i) => i.intentId === intentId)
-      : snap.intents.find((i) => i.state === "unknown");
-    if (!target) {
-      this.setFeedback("All deliveries are accounted for.", "ok");
-      return { ok: true, none: true };
-    }
-    const res = await this.witness.reconcile(target.intentId);
-    if (res.state === "committed") {
-      this.setFeedback(
-        "Receipt verified. The studio had already saved this edition. Nothing was sent twice.",
-        "ok",
-      );
-    } else if (res.state === "refused") {
-      this.setFeedback("The studio declined the delivery. You can edit the cuts again.", "warn");
-    } else {
-      this.setFeedback(
-        "Still waiting for a signed reply. Send remains locked.",
-        "err",
-      );
-    }
-    return res;
-  }
-
-  openConsentDialog({ title, origin, network, purpose, files, credit, includesSentence, outboundPayload, stayedLocal }) {
-    if (typeof document === "undefined") return Promise.resolve(true);
-    return new Promise((resolve) => {
-      const dialog = document.createElement("dialog");
-      dialog.className = "assistant-review";
-      const h2 = document.createElement("h2");
-      h2.id = "consent-title";
-      dialog.setAttribute("aria-labelledby", h2.id);
-      h2.textContent = title;
-      h2.tabIndex = -1;
-      const p = document.createElement("p");
-      p.textContent = purpose;
-      const dl = document.createElement("dl");
-      const rows = [
-        ["Destination", origin],
-        ["What we send", files || "A request for all published edits"],
-        ...(credit ? [["Credit", credit]] : []),
-        ...(includesSentence ? [["Check before sending", "Sentence 3 about Tom is still in this delivery."]] : []),
-        ["Stays private", stayedLocal],
-      ];
-      for (const [k, v] of rows) {
-        const dt = document.createElement("dt");
-        dt.textContent = k;
-        const dd = document.createElement("dd");
-        dd.textContent = v;
-        dl.append(dt, dd);
-      }
-      const details = document.createElement("details");
-      const label = document.createElement("summary");
-      label.textContent = "See request details";
-      const exact = document.createElement("pre");
-      exact.textContent = network + "\n" + outboundPayload;
-      details.append(label, exact);
-      const allowBtn = document.createElement("button");
-      allowBtn.className = "btn";
-      allowBtn.textContent = "Approve & Proceed";
-      allowBtn.addEventListener("click", () => dialog.close("allow"));
-      const declineBtn = document.createElement("button");
-      declineBtn.className = "assistant-decline";
-      declineBtn.textContent = "Decline";
-      declineBtn.addEventListener("click", () => dialog.close("decline"));
-      dialog.addEventListener("close", () => {
-        dialog.remove();
-        resolve(dialog.returnValue === "allow");
-      });
-      dialog.append(h2, p, dl, details, allowBtn, declineBtn);
-      document.body.append(dialog);
-      dialog.showModal();
-      h2.focus();
-    });
-  }
-
-  syncWitnessUi(snap) {
+  syncWitnessUi() {
     if (typeof document === "undefined") return;
-    const locked = snap.intents.find((i) => i.state === "unknown");
-    const sending = snap.intents.some(i => i.state === "dispatching");
-    const handoffSection = document.querySelector("#handoff-section");
-    const summaryLine = document.querySelector("#handoff-summary-line");
-    const sendBtn = document.querySelector("#open-studio-handoff-btn");
-    const reconcileBtn = document.querySelector("#reconcile-studio-btn");
-    const step3Btn = document.querySelector("#step-handoff-btn");
-
-    const sealBtn = document.querySelector("#seal-package-btn");
-    if (sealBtn) sealBtn.disabled = Boolean(locked || sending);
-    if (step3Btn) {
-      step3Btn.disabled = sending;
-      step3Btn.querySelector(".tour-step-label").textContent = locked ? "Go to delivery status" : "Send to Studio & test crash recovery";
-      step3Btn.querySelector(".tour-step-sub").textContent = locked ? "Send locked · Check the missing reply" : "Try dropping the reply + pressing F5";
-    }
-
-    if (locked) {
-      handoffSection?.classList.add("locked");
-      if (summaryLine) summaryLine.textContent = "Send locked · The reply is missing. Reload with F5, then check studio status to confirm the save.";
-      if (sendBtn) sendBtn.disabled = true;
-      if (reconcileBtn) reconcileBtn.hidden = false;
-      step3Btn?.classList.add("alert");
-    } else {
-      handoffSection?.classList.remove("locked");
-      if (sendBtn) sendBtn.disabled = sending;
-      if (reconcileBtn) reconcileBtn.hidden = true;
-      step3Btn?.classList.remove("alert");
-      if (summaryLine) {
-        const lastCommit = snap.intents.find((i) => i.state === "committed");
-        const counts = `${snap.dispatches} sent · ${snap.saved} saved · ${snap.duplicates} duplicates`;
-        summaryLine.textContent = sending ? "Waiting for the studio to confirm the save…" : lastCommit
-          ? `Signed receipt verified · ${counts}`
-          : this.sealedPackage
-            ? "Edits sealed. Choose “Send to studio” to review the delivery."
-            : "Seal your edits, then confirm delivery in the studio window.";
+    let locked = false;
+    const summaries = [];
+    for (const t of targets) {
+      const { id, label } = peers[t];
+      const entries = this.intents(t), current = entries[0];
+      const unknown = entries.find(i => i.state === "unknown");
+      const pending = Boolean(unknown || entries.some(i => i.state === "dispatching"));
+      locked ||= pending;
+      const saved = this.alreadySaved(t);
+      const send = byId("send-" + id + "-btn");
+      if (send) {
+        send.disabled = !this.witness || !this.results[t]?.ready || saved || pending ||
+          this.checking || this.pending.has(t) || this.localEditor?.active;
+        send.title = pending ? "Check the outstanding delivery" : saved ? "Already saved" :
+          this.results[t]?.ready ? "Review verified audio and captions" : "Resolve the blocked edit first";
       }
+      const reconcile = byId("reconcile-" + id + "-btn");
+      if (reconcile) reconcile.hidden = !unknown;
+      const status = unknown ? "Reply missing · Locked" : ({
+        dispatching: "Sending…", prepared: "Awaiting review", committed: "Signed receipt verified",
+        refused: "Signed refusal", cancelled: "Cancelled", expired: "Review expired",
+      }[current?.state] ?? (this.seals[t] ? "Sealed" : "Not sent"));
+      setText(id + "-receipt-pill", status);
+      if (current || this.seals[t]) summaries.push(label + " · " + status);
     }
+    byId("handoff-section")?.classList.toggle("locked", locked);
+    setText("handoff-summary-line", this.storageFailed ? "Persistent storage is unavailable. Delivery disabled." :
+      summaries.join("  /  ") || "Nothing has been sent yet.");
   }
 
-  setFeedback(text, kind = "") {
-    if (typeof document === "undefined") return;
-    const box = document.querySelector("#vault-feedback");
-    if (!box) return;
-    box.textContent = text;
-    box.className = `status-box${kind ? ` ${kind}` : ""}`;
+  stopPreview() {
+    this.tour?.stop();
+    if (this.preview) {
+      this.preview.pause();
+      this.preview = null;
+      URL.revokeObjectURL(this.previewUrl);
+    }
+    for (const audio of globalThis.document?.querySelectorAll?.("audio") ?? []) audio.pause();
   }
 
   playCuePreview(cue) {
-    const player = document.querySelector("#master-audio-player");
-    const preview = document.querySelector("#hear-cue3-btn");
-    if (!player) return;
-    const wasPlaying = this.previewCue === cue;
-    this.stopPreview?.();
-    if (wasPlaying) return;
-    this.previewCue = cue;
-    const events = new AbortController();
-    const options = { signal: events.signal };
-    let timer;
-    const finish = () => {
-      events.abort();
-      clearTimeout(timer);
-      this.stopPreview = this.previewCue = null;
-      if (cue === cue3 && preview) {
-        preview.classList.remove("playing");
-        preview.textContent = "▶ Hear Sentence 3";
-      }
-    };
-    this.stopPreview = () => {
-      finish();
-      player.pause();
-    };
-    const checkTime = () => {
-      clearTimeout(timer);
-      const remaining = cue.endSec - player.currentTime;
-      if (remaining <= 0) this.stopPreview();
-      else timer = setTimeout(checkTime, Math.max(20, remaining * 1000 / player.playbackRate));
-    };
-    player.currentTime = cue.startSec;
-    player.addEventListener("playing", checkTime, options);
-    player.addEventListener("timeupdate", checkTime, options);
-    player.addEventListener("pause", () => {
-      // Ignore a queued pause from a previous sentence if the next one has started.
-      if (player.paused) finish();
-    }, options);
-    player.addEventListener("seeking", () => {
-      if (player.currentTime < cue.startSec || player.currentTime >= cue.endSec) finish();
-    }, options);
-    if (cue === cue3 && preview) {
-      preview.classList.add("playing");
-      preview.textContent = "Ⅱ Pause Sentence 3";
-    }
+    this.stopPreview();
+    const master = this.localEditor?.recording?.masterWav ?? this.masterWav;
+    if (!master || typeof Audio === "undefined") return;
+    // Slice the requested samples instead of relying on coarse timeupdate
+    // events, which can let the next sentence play in a personal recording.
+    const bytes = encodePcm16MonoWav(master.samples.subarray(cue.startSample, cue.endSample));
+    this.previewUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+    const player = this.preview = new Audio(this.previewUrl);
+    player.onended = () => { if (player === this.preview) this.stopPreview(); };
     player.play().catch(() => {
-      if (!events.signal.aborted) {
-        finish();
-        this.setFeedback("Couldn’t start the preview. Try the original player below.", "warn");
-      }
+      if (player !== this.preview) return;
+      this.stopPreview();
+      this.setFeedback("Use the player to start playback.", "warn");
     });
-  }
-
-  // Align both original edits to the same tape. Gaps in the trailer are unused audio.
-  drawTapePreview() {
-    const total = this.masterWav.sampleCount;
-    // Mean energy gives a legible speech envelope even on a peak-limited recording.
-    const bars = 140;
-    if (!this.tapeLevels) {
-      const step = total / bars;
-      const levels = Array.from({ length: bars }, (_, index) => {
-        let energy = 0;
-        for (let i = Math.floor(index * step); i < Math.floor((index + 1) * step); i++) {
-          energy += this.masterWav.samples[i] ** 2;
-        }
-        return Math.sqrt(energy / step);
-      });
-      const peak = Math.max(1, ...levels);
-      this.tapeLevels = levels.map(value => value / peak);
-    }
-    const tracks = [{ id: "original", length: total, spans: [{ sourceStartSample: 0, sourceEndSample: total }] }];
-    for (const plan of this.peerCutsMeta.cuts) {
-      const cut = this.redactionResult.cuts.find(c => c.cutId === plan.cutId);
-      tracks.push({
-        id: plan.cutId === "radio_feature" ? "feature" : "trailer",
-        length: plan.clips.reduce((n, clip) => n + clip.endSample - clip.startSample, 0),
-        spans: cut?.outputSegments ?? [], cut,
-      });
-    }
-    for (const { id, length, spans, cut } of tracks) {
-      const label = document.getElementById(id + "-time");
-      const before = (length / SAMPLE_RATE).toFixed(1) + " s";
-      const changed = cut && (cut.keptSamples !== length || cut.excisedSamples);
-      const short = cut && !cut.durationConstraintMet;
-      label.classList.toggle("short", Boolean(short));
-      const decimals = id === "trailer" && this.selectedRepairId !== "none" ? 2 : 1;
-      label.textContent = id !== "original" && !cut ? "On hold" :
-        before + (changed ? " → " + cut.outputDurationSec.toFixed(decimals) + " s" : "") + (short ? " ⚠ TOO SHORT" : "");
-      const canvas = document.getElementById(id + "-preview");
-      if (!canvas) continue;
-      const { width, height } = canvas;
-      const ctx = canvas.getContext("2d");
-      ctx.clearRect(0, 0, width, height);
-      const start = width * cue3.startSample / total;
-      const end = width * cue3.endSample / total;
-      ctx.fillStyle = "#ff7b6624";
-      ctx.fillRect(start, 0, end - start, height);
-      ctx.fillStyle = "#ff907d";
-      for (const x of [start, end]) ctx.fillRect(x, 0, 2, height);
-      for (let i = 0; i < bars; i++) {
-        const sample = total * (i + .5) / bars;
-        const used = spans.some(span => sample >= span.sourceStartSample && sample < span.sourceEndSample);
-        const shared = sample >= cue3.startSample && sample < cue3.endSample;
-        ctx.fillStyle = !used ? "#526a70" : shared ? "#ff8a76" : "#72e0cf";
-        const bar = used ? Math.max(5, this.tapeLevels[i] * height * .96) : 3;
-        ctx.fillRect(width * i / bars, (height - bar) / 2, 4, bar);
-      }
-    }
   }
 
   drawMasterWaveform() {
-    const canvas = document.querySelector("#master-waveform");
-    if (!canvas || !this.masterPeaks) return;
-    const ctx = canvas.getContext("2d");
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#101820";
-    ctx.fillRect(0, 0, w, h);
-
     const local = this.localEditor?.active ? this.localEditor : null;
-    const total = local ? local.recording.masterWav.sampleCount : this.masterWav.sampleCount;
-    const teaserCut = local ? local.plans?.[1] : this.peerCutsMeta.cuts.find(c => c.cutId === "promo_teaser");
-    const withdrawnIntervals = local ? [...local.spans.values()] : this.getWithdrawnIntervalsArray();
-    const peaks = local ? local.recording.peaks : this.masterPeaks;
-
-    // Highlight teaser-reused spans and withdrawn spans
-    if (teaserCut) {
-      ctx.fillStyle = "rgba(232, 155, 60, 0.20)";
-      for (const cl of teaserCut.clips) {
-        const x1 = (cl.startSample / total) * w;
-        const x2 = (cl.endSample / total) * w;
-        ctx.fillRect(x1, 0, Math.max(2, x2 - x1), h);
-      }
-    }
-    ctx.fillStyle = "rgba(224, 83, 60, 0.34)";
-    for (const wd of withdrawnIntervals) {
-      const x1 = (wd.startSample / total) * w;
-      const x2 = (wd.endSample / total) * w;
-      ctx.fillRect(x1, 0, Math.max(2, x2 - x1), h);
-    }
-
-    // Draw PCM peak bars
-    const n = peaks.length;
-    const barW = w / n;
-    for (let i = 0; i < n; i += 1) {
-      const samplePos = (i / n) * total;
-      const isWithdrawn = withdrawnIntervals.some((wd) => samplePos >= wd.startSample && samplePos < wd.endSample);
-      const isTeaser = teaserCut?.clips.some((cl) => samplePos >= cl.startSample && samplePos < cl.endSample);
-      ctx.fillStyle = isWithdrawn ? "#ff7b66" : isTeaser ? "#f0aa4f" : "#72e0cf";
-      const barH = Math.max(3, peaks[i] * (h - 16));
-      ctx.fillRect(i * barW, (h - barH) / 2, Math.max(1.5, barW - 1), barH);
-    }
-    if (local?.selection) {
-      const { startSample, endSample } = local.selection;
-      const x = startSample * w / total;
-      const width = (endSample - startSample) * w / total;
-      ctx.fillStyle = "#fff5";
-      ctx.fillRect(x, 0, width, h);
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x, 1, width, h - 2);
-    }
-  }
-
-  drawMiniWaveform(canvas, wavBytes) {
-    if (!canvas || !wavBytes) return;
-    const parsed = parsePcm16MonoWav(wavBytes, { expectedSampleRate: SAMPLE_RATE });
-    const peaks = computeWaveformPeaks(parsed.samples, 140);
-    const ctx = canvas.getContext("2d");
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#172027";
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#72e0cf";
-    const barW = w / peaks.length;
-    for (let i = 0; i < peaks.length; i += 1) {
-      const barH = Math.max(2, peaks[i] * (h - 10));
-      ctx.fillRect(i * barW, (h - barH) / 2, Math.max(1.5, barW - 1), barH);
-    }
-  }
-
-  renderAll() {
-    if (typeof document === "undefined" || this.localEditor?.active || !this.redactionResult) return;
-    const verPill = document.querySelector("#vault-version-pill");
-    if (verPill) verPill.textContent = `Version ${this.version}`;
-    const srcPill = document.querySelector("#peer-source-pill");
-    if (srcPill) {
-      srcPill.textContent = this.peerSource === "live_origin_b"
-        ? `${this.restoredPeer ? "Saved" : "Live"} studio list · Rev ${this.peerCutsMeta.revision}`
-        : "Local preview";
-      srcPill.className = this.peerSource === "live_origin_b" ? "pill pill-teal" : "pill";
-    }
-
-    const live = this.peerSource === "live_origin_b";
-    const pulled = this.withdrawals.get("cue-3");
-    const both = pulled?.has("radio_documentary") && pulled.has("promo_teaser");
-    const heroPull = document.querySelector("#hero-pull-btn");
-    heroPull.textContent = both ? "↶ Restore Sentence 3" : "✂ Pull Sentence 3 now";
-    heroPull.setAttribute("aria-pressed", String(Boolean(both)));
-    const repairLink = document.querySelector("#hero-repair-link");
-    const trailer = this.redactionResult.cuts.find(c => c.cutId === "promo_teaser");
-    repairLink.hidden = !trailer || trailer.durationConstraintMet;
-    document.querySelector("#hero-note").textContent = both
-      ? "Sentence 3 remains on the original tape only."
-      : "Coral marks Sentence 3 wherever it can still be heard.";
-    document.querySelector("#step-fetch-peer-btn")?.classList.toggle("done", live);
-    document.querySelector("#step-fetch-sub").textContent = live
-      ? this.restoredPeer ? "Saved list · Check for changes" : "✓ Live list verified · Sentence 3 appears twice"
-      : "Verifies the studio before contact";
-    const pull = document.querySelector("#step-withdraw-cue3-btn");
-    pull.classList.toggle("done", Boolean(both));
-    pull.querySelector(".tour-step-num").textContent = both ? "2 · Restore Sentence 3" : "2 · Pull Sentence 3";
-    pull.querySelector(".tour-step-label").textContent = both ? "Put it back in both edits" : "Cut from documentary & trailer";
-    document.querySelector("#step-withdraw-sub").textContent = both
-      ? "✓ Removed from both files" : "Removes those seconds from both files";
-
-    this.drawTapePreview();
-    this.drawMasterWaveform();
-    this.renderCueList();
-    this.renderRepairStudio();
-    this.renderDerivativeCuts();
-    if (this.witness) this.syncWitnessUi(this.witness.getSnapshot());
+    const master = local?.recording.masterWav ?? this.masterWav;
+    const ranges = [
+      ...[...(local ? local.protectedSpans.values() : this.protectedQuotes)].map(s => ({ ...s, color: "#c7f2cf" })),
+      ...[...(local ? local.spans.values() : this.withdrawnIntervals)].map(s => ({ ...s, color: "#ffcfbc" })),
+    ];
+    if (local?.selection) ranges.push({ ...local.selection, color: "#f2d080" });
+    drawWave(byId("master-waveform"), master?.samples, ranges, "#18695f", local?.recording.peaks ?? this.masterPeaks);
   }
 
   renderCueList() {
-    const list = document.querySelector("#cue-list");
+    const list = byId("cue-list");
     if (!list) return;
-    const updateExisting = list.children.length === INTERVIEW_FIXTURE.cues.length;
-
-    INTERVIEW_FIXTURE.cues.forEach((cue, idx) => {
-      const activePurposes = this.withdrawals.get(cue.id) || new Set();
-      const isWithdrawn = activePurposes.size > 0;
-      const usedInTeaser = this.peerCutsMeta.cuts
-        .find((c) => c.cutId === "promo_teaser")
-        ?.clips.some((cl) => Math.min(cl.endSample, cue.endSample) > Math.max(cl.startSample, cue.startSample));
-      const rowClass = `cue-row${cue.sensitivity !== "public" ? " sensitive" : ""}${isWithdrawn ? " withdrawn" : ""}`;
-      const tags = ["Documentary"];
-      if (usedInTeaser) tags.push("Promo trailer");
-      if (cue.sensitivity !== "public") tags.push("Mentions Tom’s finances");
-      const subText = tags.join(" · ") + (isWithdrawn ? " · Privacy edit applied" : "");
-
-      if (updateExisting) {
-        const row = list.children[idx];
-        row.className = rowClass;
-        const subEl = row.querySelector(".cue-sub");
-        if (subEl) subEl.textContent = subText;
-        for (const cb of row.querySelectorAll("input[data-purpose]")) {
-          cb.checked = activePurposes.has(cb.dataset.purpose);
-        }
-        const toggleBtn = row.querySelector("button[data-toggle-cue]");
-        if (toggleBtn) {
-          toggleBtn.className = isWithdrawn ? "btn btn-secondary btn-sm" : "btn btn-vermilion btn-sm";
-          toggleBtn.textContent = isWithdrawn ? "Restore" : "Keep Private";
-        }
-        return;
-      }
-
-      const row = document.createElement("div");
-      row.className = rowClass;
-
-      const timeCol = document.createElement("div");
-      timeCol.className = "cue-time";
-      const idStrong = document.createElement("strong");
-      idStrong.textContent = sentence(cue);
-      const rangeSpan = document.createElement("span");
-      rangeSpan.textContent = `${cue.startSec.toFixed(2)}–${cue.endSec.toFixed(2)} s`;
-      timeCol.append(idStrong, rangeSpan);
-
-      const textCol = document.createElement("div");
-      const textP = document.createElement("p");
-      textP.className = "cue-text";
-      textP.textContent = `“${cue.text}”`;
-      const sub = document.createElement("div");
-      sub.className = "cue-sub";
-      sub.textContent = subText;
-      textCol.append(textP, sub);
-
-      const ctrlCol = document.createElement("div");
-      ctrlCol.className = "cue-controls";
-
-      const playBtn = document.createElement("button");
-      playBtn.type = "button";
-      playBtn.className = "btn btn-secondary btn-sm";
-      playBtn.textContent = "Play";
-      playBtn.setAttribute("aria-label", "Play " + sentence(cue));
-      playBtn.addEventListener("click", () => this.playCuePreview(cue));
-
-      const checks = document.createElement("div");
-      checks.className = "purpose-checks";
-      checks.setAttribute("role", "group");
-      checks.setAttribute("aria-label", "Remove from selected edits");
-      for (const [pKey, pLabel] of [["radio_documentary", "Doc"], ["promo_teaser", "Trailer"]]) {
-        const lbl = document.createElement("label");
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.dataset.purpose = pKey;
-        cb.checked = activePurposes.has(pKey);
-        cb.setAttribute("aria-label", `Remove ${sentence(cue)} from ${pLabel}`);
-        cb.addEventListener("change", () => {
-          const next = new Set(this.withdrawals.get(cue.id) || []);
-          if (cb.checked) next.add(pKey);
-          else next.delete(pKey);
-          void this.setSentenceWithdrawal({
-            cueId: cue.id,
-            withdrawn: next.size > 0,
-            purposes: next.size > 0 ? Array.from(next) : ["radio_documentary", "promo_teaser"],
-          });
-        });
-        lbl.append(cb, document.createTextNode(pLabel));
-        checks.append(lbl);
-      }
-
-      const toggleBtn = document.createElement("button");
-      toggleBtn.type = "button";
-      toggleBtn.dataset.toggleCue = cue.id;
-      toggleBtn.className = isWithdrawn ? "btn btn-secondary btn-sm" : "btn btn-vermilion btn-sm";
-      toggleBtn.textContent = isWithdrawn ? "Restore" : "Keep Private";
-      toggleBtn.addEventListener("click", () => {
-        const nowWithdrawn = (this.withdrawals.get(cue.id)?.size || 0) > 0;
-        void this.setSentenceWithdrawal({
-          cueId: cue.id,
-          withdrawn: !nowWithdrawn,
-          purposes: ["radio_documentary", "promo_teaser"],
-        });
-      });
-
-      ctrlCol.append(playBtn, checks, toggleBtn);
-      row.append(timeCol, textCol, ctrlCol);
-      list.append(row);
+    const rows = fixture.cues.map(cue => {
+      const cut = this.withdrawals.has(cue.id), kept = !cut && this.protections.has(cue.id);
+      const row = element("div", "", "cue-row" + (cut ? " withdrawn" : kept ? " protected" : ""));
+      const time = element("span", cue.startSec.toFixed(3) + "–" + cue.endSec.toFixed(3) + " s", "cue-time");
+      const controls = element("div", "", "cue-controls");
+      const button = (label, pressed, run) => {
+        const b = element("button", label, "btn btn-secondary btn-sm");
+        b.type = "button";
+        b.onclick = run;
+        if (pressed !== null) b.setAttribute("aria-pressed", String(pressed));
+        controls.append(b);
+        return b;
+      };
+      button("▶ Play", null, () => this.playCuePreview(cue));
+      button("🔒 Keep whole", kept, () => this.setSentenceProtection({ cueId: cue.id, protected: !kept })).dataset.protectCue = cue.id;
+      button(cut ? "Restore" : "✂ Cut out", cut, () => this.setSentenceWithdrawal({ cueId: cue.id, withdrawn: !cut })).dataset.toggleCue = cue.id;
+      row.append(time, element("p", cue.text, "cue-text"), controls);
+      return row;
     });
+    list.replaceChildren(...rows);
   }
 
-  renderRepairStudio() {
-    const panel = document.querySelector("#repair-studio-panel");
-    const grid = document.querySelector("#repair-options-grid");
-    const pill = document.querySelector("#repair-shortfall-pill");
-    if (!panel || !grid) return;
-
-    const cue3WithdrawnTeaser = this.withdrawals.get("cue-3")?.has("promo_teaser");
-    const broken = this.redactionResult?.summary?.brokenDurationCuts || [];
-    const show = Boolean(cue3WithdrawnTeaser || broken.length > 0 || this.selectedRepairId !== "none");
-    panel.hidden = !show;
-    if (!show) return;
-
-    const trailer = this.redactionResult.cuts.find(c => c.cutId === "promo_teaser");
-    const heading = document.querySelector("#repair-heading");
-    const description = document.querySelector("#repair-description");
-    const docShort = broken.some(c => c.cutId === "radio_feature");
-    const trailerShort = broken.some(c => c.cutId === "promo_teaser");
-    if (docShort) {
-      heading.textContent = "The documentary needs more time";
-      description.textContent = "Restore a sentence in the documentary to reach the 16-second minimum." +
-        (trailerShort ? " Check the trailer length too." : "");
-    } else if (trailerShort) {
-      heading.textContent = cue3WithdrawnTeaser && this.selectedRepairId === "none"
-        ? "Removing Sentence 3 made the promo trailer too short" : "The promo trailer is too short";
-      description.textContent = "Harborlight Radio’s promo slot requires 8.5–14.0 seconds. " +
-        (cue3WithdrawnTeaser && this.selectedRepairId === "none"
-          ? `Pulling Sentence 3 dropped it from ${trailer.originalDurationSec.toFixed(1)} s to ${trailer.outputDurationSec.toFixed(1)} s. `
-          : `It now runs for ${trailer.outputDurationSec.toFixed(1)} s. `) +
-        "Pick how you’d like to repair it:";
-    } else {
-      heading.textContent = trailer ? "The trailer fits its slot again" : "The trailer is on hold";
-      description.textContent = trailer ? "Listen to the new opening below or try a different one."
-        : "Only the documentary will go to Harborlight Radio.";
-    }
-    if (pill) {
-      pill.textContent = broken.length ? `${broken[0].durationShortfallSec.toFixed(2)} s short`
-        : trailer ? `${trailer.outputDurationSec.toFixed(2)} s · Ready` : "Documentary only";
-      pill.className = broken.length ? "pill pill-vermilion" : "pill pill-teal";
-    }
-
-    grid.hidden = docShort && !trailerShort;
-    const selected = grid.contains(document.activeElement);
-    grid.replaceChildren();
-    for (const key of ["insert_opening", "insert_bridge", "hold_teaser"]) {
-      const opt = INTERVIEW_FIXTURE.repairOptions[key];
-      const lastCue = INTERVIEW_FIXTURE.cues.at(-1);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `repair-card${this.selectedRepairId === key ? " active" : ""}`;
-      btn.setAttribute("role", "radio");
-      btn.setAttribute("aria-checked", String(this.selectedRepairId === key));
-      const strong = document.createElement("strong");
-      strong.textContent = repairs[key][0];
-      const span = document.createElement("span");
-      span.textContent = repairs[key][1];
-      if (opt.replacementClip) {
-        const replacement = opt.replacementClip;
-        const cue = INTERVIEW_FIXTURE.cues.find(c => c.startSample === replacement.startSample);
-        const unavailable = this.withdrawals.get(cue.id)?.has("promo_teaser") || this.withdrawals.get(lastCue.id)?.has("promo_teaser");
-        btn.disabled = Boolean(unavailable);
-        const duration = (replacement.endSample - replacement.startSample) / SAMPLE_RATE + lastCue.durationSec;
-        span.textContent = unavailable ? "A sentence needed for this option is private." : span.textContent + ` Trailer length ${duration.toFixed(2)} s.`;
-      }
-      btn.append(strong, span);
-      btn.addEventListener("click", () => void this.applyRepair(key));
-      btn.addEventListener("keydown", event => {
-        const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-        if (!direction) return;
-        event.preventDefault();
-        const choices = Array.from(grid.querySelectorAll("button:enabled"));
-        choices[(choices.indexOf(btn) + direction + choices.length) % choices.length].click();
-      });
-      grid.append(btn);
-      if (selected && this.selectedRepairId === key) btn.focus({ preventScroll: true });
-    }
-  }
-
-  renderDerivativeCuts(result = this.redactionResult) {
-    for (const url of this.audioUrls) {
-      try { URL.revokeObjectURL(url); } catch { /* ignore */ }
-    }
-    this.audioUrls = [];
-
-    const grid = document.querySelector("#cuts-grid");
-    const aggPill = document.querySelector("#aggregate-excised-pill");
-    if (!grid || !result) {
-      grid?.replaceChildren();
-      if (aggPill) aggPill.textContent = "Rebuilding edits…";
-      return;
-    }
+  renderRepairControls() {
     const local = this.localEditor?.active;
-
-    const sum = result.summary;
-    if (aggPill) {
-      aggPill.textContent = `${sum.totalExcisedSec.toFixed(2)} s removed · ${sum.totalSurvivingForbiddenSamples} private samples left`;
-      aggPill.className = sum.totalExcisedSamples > 0 ? "pill pill-teal" : "pill";
-    }
-
-    grid.replaceChildren();
-    for (const cut of result.cuts) {
-      const card = document.createElement("article");
-      card.className = `cut-panel${!cut.durationConstraintMet ? " needs-repair" : " cleared"}`;
-
-      const head = document.createElement("div");
-      head.className = "cut-head";
-      const h3 = document.createElement("h3");
-      h3.textContent = cutName(cut);
-      const badge = document.createElement("span");
-      badge.className = cut.durationConstraintMet ? "pill pill-teal" : "pill pill-vermilion";
-      badge.textContent = local ? "Local only" : cut.durationConstraintMet ? "Fits broadcast slot" : "Too short";
-      head.append(h3, badge);
-
-      const stats = document.createElement("div");
-      stats.className = "cut-stats-row";
-      const tiles = [
-        ["Length", `${cut.originalDurationSec.toFixed(2)}s → ${cut.outputDurationSec.toFixed(2)}s`],
-        ["Removed / Left", `${(cut.excisedSamples / SAMPLE_RATE).toFixed(2)} s / ${cut.survivingForbiddenSamples}`],
-        ["Hidden Tags", String(cut.metadataChunksPresent)],
-      ];
-      for (const [k, v] of tiles) {
-        const chip = document.createElement("div");
-        chip.className = "stat-chip";
-        const ks = document.createElement("span");
-        ks.className = "k";
-        ks.textContent = k;
-        const vs = document.createElement("span");
-        vs.className = "v";
-        vs.textContent = v;
-        if (k === "Removed / Left") {
-          chip.title = `${cut.excisedSamples.toLocaleString()} audio samples removed · ${cut.survivingForbiddenSamples} private samples left`;
-        }
-        chip.append(ks, vs);
-        stats.append(chip);
+    const status = byId("cutline-status-note");
+    const cut = this.results.harborlight?.cuts[0];
+    if (status) {
+      status.textContent = this.cutlineNote || (this.repair && cut ?
+        this.repair.source + " pause trim · " + durationLabel(cut.outputDurationSec) + " · " + cut.reason :
+        "Cutline receives only start and end times. Your words and audio stay here.");
+      if (this.offerLocal && !local) {
+        const fallback = element("button", "Use local pause trim (no Cutline)", "btn btn-secondary btn-sm");
+        fallback.id = "local-trim-btn";
+        fallback.onclick = () => this.applyPauseTrims();
+        status.append(" ", fallback);
       }
+    }
+    byId("repair-headline-btn")?.remove();
+    const refresh = byId("podcast-refresh-btn");
+    if (!local && refresh && !this.stalePodcast && this.plans.northquay.revision === 3 && !this.headline) {
+      const repair = element("button", "Trim headline pauses locally", "btn btn-secondary btn-sm");
+      repair.id = "repair-headline-btn";
+      repair.onclick = async () => {
+        this.headline = true;
+        await this.changed(["northquay"]);
+        this.setFeedback("Rechecked the chapter and the locally trimmed headline.", "ok");
+      };
+      refresh.after(repair);
+    }
+  }
 
-      if (!cut.keptSamples) {
-        const empty = document.createElement("p");
-        empty.textContent = "All audio is private. Restore a span to enable playback and downloads.";
-        card.append(head, stats, empty);
-        grid.append(card);
+  renderCard(id, cut, ready, description, limit) {
+    const audio = byId(id + "-audio");
+    const badge = byId(id + "-status-badge");
+    if (badge) {
+      badge.textContent = !cut ? "Checking…" : ready ? "🟢 Ready" : "🔴 Blocked";
+      badge.className = "pill " + (ready ? "pill-teal" : "pill-vermilion");
+    }
+    const card = byId("pub-card-" + id);
+    card?.classList.toggle("blocked", !ready);
+    card?.classList.toggle("ready", ready);
+    setText(id + "-verdict-text", description);
+    setText(id + "-duration-text", cut ? durationLabel(cut.outputDurationSec) : "");
+    setText(id + "-limit-label", limit);
+    for (const url of this.urls.get(id) ?? []) URL.revokeObjectURL(url);
+    const urls = [];
+    this.urls.set(id, urls);
+    const blob = (value, type) => {
+      const url = URL.createObjectURL(new Blob([value], { type }));
+      urls.push(url);
+      return url;
+    };
+    const wav = cut?.keptSamples ? blob(cut.wavBytes, "audio/wav") : null;
+    if (audio) {
+      audio.pause();
+      if (wav) audio.src = wav;
+      else { audio.removeAttribute("src"); audio.load(); }
+      audio.setAttribute("aria-label", (cut?.title ?? id) + (ready ? " preview" : " blocked preview"));
+    }
+    drawWave(byId(id + "-wave"), wav ? parsePcm16MonoWav(cut.wavBytes).samples : null, [], ready ? "#18695f" : "#b23d2c");
+    for (const format of ["wav", "vtt"]) {
+      const a = byId(id + "-download-" + format);
+      if (!a) continue;
+      if (ready && wav) {
+        a.href = format === "wav" ? wav : blob(cut.vttText, "text/vtt;charset=utf-8");
+        a.download = cut.cutId + "." + format;
+      } else a.removeAttribute("href");
+      a.setAttribute("aria-disabled", String(!ready));
+      a.title = ready ? "" : "Download available after verification";
+    }
+  }
+
+  renderDerivativeCuts(localResult) {
+    if (typeof document === "undefined") return;
+    const local = this.localEditor?.active;
+    setText("publishers-heading", local ? "2. Your local edits" : "2. Who wants to use it?");
+    setText("radio-name", local ? "Full release" : "Harborlight Community Radio");
+    setText("podcast-name", local ? "Highlight" : "Northquay Podcast Syndicate");
+    for (const [i, t] of targets.entries()) {
+      const { id } = peers[t];
+      if (local) {
+        const c = localResult?.cuts[i];
+        this.renderCard(id, c, !!c?.ready, c?.reason ?? "Checking…", "Local only · No uploads");
         continue;
       }
-      const miniCanvas = document.createElement("canvas");
-      miniCanvas.className = "mini-wave";
-      miniCanvas.width = 520;
-      miniCanvas.height = 54;
-      this.drawMiniWaveform(miniCanvas, cut.wavBytes);
-
-      const wavBlob = new Blob([cut.wavBytes], { type: "audio/wav" });
-      const wavUrl = URL.createObjectURL(wavBlob);
-      this.audioUrls.push(wavUrl);
-      const audio = document.createElement("audio");
-      audio.className = "cut-audio";
-      audio.setAttribute("aria-label", cutName(cut));
-      audio.controls = true;
-      audio.src = wavUrl;
-
-      const proofLine = document.createElement("div");
-      proofLine.className = "proof mono";
-      proofLine.textContent = `SHA-256 · ${cut.wavSha256}`;
-
-      const dlRow = document.createElement("div");
-      dlRow.className = "action-row";
-      const dlWav = document.createElement("a");
-      dlWav.className = "btn btn-secondary btn-sm";
-      dlWav.href = wavUrl;
-      dlWav.download = `${cut.cutId}-cleared.wav`;
-      dlWav.textContent = "Download Cleared WAV";
-
-      const vttBlob = new Blob([cut.vttText], { type: "text/vtt" });
-      const vttUrl = URL.createObjectURL(vttBlob);
-      this.audioUrls.push(vttUrl);
-      const dlVtt = document.createElement("a");
-      dlVtt.className = "btn btn-secondary btn-sm";
-      dlVtt.href = vttUrl;
-      dlVtt.download = `${cut.cutId}-cleared.vtt`;
-      dlVtt.textContent = "Download Remapped VTT";
-      dlRow.append(dlWav, dlVtt);
-
-      const pre = document.createElement("pre");
-      pre.className = "vtt-box";
-      pre.textContent = cut.vttText;
-
-      const details = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = "View timed captions";
-      details.append(summary, pre);
-      card.append(head, stats, miniCanvas, audio, proofLine, dlRow, details);
-      grid.append(card);
+      const result = this.results[t];
+      const plan = this.plans[t];
+      const cut = result?.cuts.find(c => !c.ready) ?? result?.cuts[0];
+      const rev3 = plan.revision === 3;
+      const limit = "Maximum " + plan.cuts[0].maxDurationSec + " seconds" +
+        (t === "northquay" ? " · Rev " + plan.revision : "") + (rev3 ? " · Headline ≤ 4.5 seconds" : "");
+      const description = t === "northquay" && this.stalePodcast ? "Approval out of date. Refresh the live revision." :
+        !cut ? "Verification unavailable." : !rev3 ? cut.reason :
+        result.ready ? "Chapter and " + durationLabel(result.cuts[1].outputDurationSec) + " headline cleared." :
+          cut.title + " · " + cut.reason;
+      this.renderCard(id, cut, !!result?.ready, description, limit);
     }
-
-    if (!local && this.selectedRepairId === "hold_teaser") {
-      const held = document.createElement("article");
-      held.className = "cut-panel held";
-      const h3 = document.createElement("h3");
-      h3.textContent = "Promo trailer on hold";
-      const p = document.createElement("p");
-      p.className = "lead";
-      p.style.margin = "8px 0 0";
-      p.textContent = "Only the documentary will be delivered. The producer can make a new trailer.";
-      held.append(h3, p);
-      grid.append(held);
-    }
+    this.renderRepairControls();
+    this.syncWitnessUi();
   }
 
-  async renderBenchmarkSuite() {
-    const out = document.querySelector("#benchmark-output");
-    if (!out) return;
-    out.hidden = false;
-    out.replaceChildren();
-    const loading = document.createElement("p");
-    loading.className = "status-box";
-    loading.textContent = "Checking 12 edits for private audio and unsafe instructions…";
-    out.append(loading);
-
-    const bench = await runHeldOutBenchmark();
-    out.replaceChildren();
-
-    const summary = document.createElement("div");
-    summary.className = bench.allPassed ? "status-box ok" : "status-box err";
-    summary.textContent = `${bench.passedCases}/${bench.totalCases} ${bench.allPassed ? "PASS" : "passed"} · ${bench.verifierForbiddenSurvived} private samples left · ${bench.unsafeEdlsBlocked}/${bench.unsafeEdlsTotal} unsafe edits blocked. Removing only the first occurrence would have missed ${(bench.naiveForbiddenSurvived / SAMPLE_RATE).toFixed(2)} seconds of private audio.`;
-
-    const table = document.createElement("table");
-    table.className = "bench-table";
-    const thead = document.createElement("thead");
-    const trHead = document.createElement("tr");
-    for (const h of ["Test", "Result", "Time", "What happened"]) {
-      const th = document.createElement("th");
-      th.textContent = h;
-      trHead.append(th);
-    }
-    thead.append(trHead);
-    const tbody = document.createElement("tbody");
-    const cases = {
-      H01: "Repeated sentence", H02: "Overlap at start", H03: "Overlap at end",
-      H04: "Clips touch but don’t overlap", H05: "Permission for one edit only",
-      H06: "Overlapping removals", H07: "Caption crosses a cut",
-      H08: "Unapproved use", H09: "Speed change", H10: "Pitch change",
-      H11: "Clip beyond end of tape", H12: "Recording rate mismatch",
-    };
-    for (const r of bench.rows) {
-      const tr = document.createElement("tr");
-      const result = !r.pass ? r.detail : r.kind === "fail-closed" ? "Blocked" : `${r.excisedSamples.toLocaleString()} samples removed · ${r.survivingForbiddenSamples} private samples left`;
-      const cells = [cases[r.id.slice(0, 3)] ?? r.label, r.pass ? "PASS" : "FAIL", `${r.elapsedMs} ms`, result];
-      for (const text of cells) {
-        const td = document.createElement("td");
-        td.textContent = text;
-        tr.append(td);
-      }
-      tbody.append(tr);
-    }
-    table.append(thead, tbody);
-    out.append(summary, table);
-  }
-
-  async reviewDelivery() {
-    const result = await this.deliverSealedPackageToStudio();
-    if (result.ok === false && this.redactionResult?.summary.brokenDurationCuts.length) {
-      document.querySelector("#repair-studio-panel").scrollIntoView();
-      return;
-    }
-    const handoff = document.querySelector("#handoff-section");
-    if (result.state === "cancelled" || result.state === "refused") {
-      handoff.querySelector("#handoff-summary-line").textContent = document.querySelector("#vault-feedback").textContent;
-    }
-    handoff.scrollIntoView();
+  renderAll() {
+    if (typeof document === "undefined" || this.localEditor?.active) return;
+    this.stopPreview();
+    const cut = this.results.harborlight?.cuts[0];
+    this.tour?.render({ keepPreview: this.keepPreview, protectedNow: this.protections.has(quote.id),
+      withdrawn: this.withdrawals.has(quote.id), repaired: this.repair && cut?.ready ? cut : null });
+    setText("vault-version-pill", "Version " + this.version);
+    setText("master-wave-status", "Original recording · " + durationLabel(this.masterWav.durationSec));
+    setText("master-meta-badge", "Hidden file tags removed from every export");
+    const live = targets.filter(t => this.plans[t].source.startsWith("live"));
+    setText("peer-source-pill", live.length === 2 ? "Both plans live" :
+      live.length ? peers[live[0]].label + " live · Other preview local" : "Local preview");
+    this.drawMasterWaveform();
+    this.renderCueList();
+    this.renderDerivativeCuts();
   }
 
   async initDom() {
-    if (typeof document === "undefined") return;
-    const originPill = document.querySelector("#vault-origin-pill");
-    if (originPill) originPill.title = window.location.origin;
-
-    for (const id of ["#switch-to-producer", "#footer-studio-link"]) {
-      const link = document.querySelector(id);
-      if (link) link.href = SITE_CONFIG.peerPageUrl;
+    if (typeof document === "undefined" || this.mounted) return;
+    this.mounted = true;
+    const pill = byId("vault-origin-pill");
+    if (pill) pill.title = cfg.selfOrigin;
+    for (const id of ["switch-to-producer", "footer-studio-link", "switch-to-syndicate", "footer-syndicate-link"]) {
+      const link = byId(id);
+      if (link) link.href = id.includes("syndicate") ? cfg.syndicatePageUrl : cfg.peerPageUrl;
     }
-
-    await this.initWitness();
-    await this.ensureMasterLoaded();
-
-    // Attach <oaw-write-witness> drawer if custom element is available
+    this.syncWitnessUi();
+    const recovery = this.initWitness().catch(() => { this.storageFailed = true; this.syncWitnessUi(); });
     try {
-      const drawerMod = await import("../witness/oaw-write-witness-drawer.js");
-      if (typeof drawerMod.defineDrawer === "function") drawerMod.defineDrawer();
-      const drawerEl = document.querySelector("#vault-witness-drawer");
-      if (drawerEl && typeof drawerEl.attach === "function") {
-        drawerEl.attach(this.witness, {
-          expanded: true,
-          routerLabel: "Otari / OpenRouter / BYOK",
-          onReconcile: (id) => this.reconcileUnknownIntent(id),
-        });
-      }
+      await this.ensureMasterLoaded();
+      this.tour = new ListeningTour(this, this.pair);
+      if (byId("byo-status") && byId("byo-audio-input")) this.localEditor = new CheckedLocalEditor(this);
+      this.renderAll();
     } catch (error) {
-      console.warn("Write witness drawer optional init note:", error);
+      setText("master-wave-status", "Couldn’t load or verify the school vote recording.");
+      this.setFeedback("Reload to try the recording again. Delivery remains unavailable.", "err");
+      console.error(error);
     }
-
-    const preview = document.querySelector("#hear-cue3-btn");
-    preview.disabled = false;
-    preview.addEventListener("click", () => VaultApp.page.playCuePreview(cue3));
-    document.addEventListener("play", event => {
-      for (const audio of document.querySelectorAll("audio")) {
-        if (event.target !== audio) audio.pause();
-      }
+    document.addEventListener?.("play", event => {
+      this.tour?.stop();
+      this.preview?.pause();
+      for (const audio of document.querySelectorAll("audio")) if (audio !== event.target) audio.pause();
     }, true);
-
-    const masterPlayer = document.querySelector("#master-audio-player");
-    const timelines = document.querySelector(".timelines");
-    masterPlayer.addEventListener("timeupdate", () => {
-      const progress = masterPlayer.currentTime / this.masterWav.durationSec;
-      timelines.style.setProperty("--position", (progress * 100) + "%");
-    });
-    masterPlayer.addEventListener("playing", () => timelines.classList.toggle("playing", !this.localEditor?.active));
-    masterPlayer.addEventListener("pause", () => timelines.classList.remove("playing"));
-
-    const fetchButton = document.querySelector("#step-fetch-peer-btn");
-    fetchButton.disabled = false;
-    fetchButton.addEventListener("click", async () => {
-      fetchButton.disabled = true;
-      const sub = document.querySelector("#step-fetch-sub");
-      const previous = sub.textContent;
-      sub.textContent = "Waiting for permission and studio checks…";
+    const bind = (id, run) => byId(id)?.addEventListener("click", async () => {
+      setDisabled(id, true);
       try {
-        const result = await this.fetchLiveStudioCutsViaCustoms();
-        if (!result.ok) sub.textContent = result.declined ? previous : "Couldn’t reach the studio · Try again";
+        const outcome = await run();
+        if (outcome?.ok === false && outcome.reason && !outcome.state) this.setFeedback(outcome.reason, "warn");
+      } catch {
+        this.setFeedback("Couldn’t complete this step. Check the latest draft and delivery receipts.", "err");
       } finally {
-        fetchButton.disabled = false;
+        setDisabled(id, false);
+        this.syncWitnessUi();
       }
     });
-
-    const heroPull = document.querySelector("#hero-pull-btn");
-    heroPull.disabled = false;
-    const toggleSentence = async event => {
-      const pulled = this.withdrawals.get("cue-3");
-      const already = pulled?.has("radio_documentary") && pulled.has("promo_teaser");
-      await this.setSentenceWithdrawal({
-        cueId: "cue-3",
-        withdrawn: !already,
-        purposes: ["radio_documentary", "promo_teaser"],
-      });
-      if (!already && event.target.closest("#step-withdraw-cue3-btn")) {
-        const panel = document.querySelector("#repair-studio-panel");
-        panel.focus({ preventScroll: true });
-        panel.scrollIntoView();
-      }
-    };
-    heroPull.addEventListener("click", toggleSentence);
-    document.querySelector("#step-withdraw-cue3-btn").addEventListener("click", toggleSentence);
-
-    document.querySelector("#step-handoff-btn")?.addEventListener("click", async () => {
-      if (document.querySelector("#handoff-section").classList.contains("locked")) {
-        document.querySelector("#handoff-section").scrollIntoView();
-        return;
-      }
-      await this.reviewDelivery();
-    });
-
-    document.querySelector("#reset-vault-btn")?.addEventListener("click", async () => {
-      if (this.localEditor.active) await this.localEditor.reset();
-      else await this.resetEdits();
-    });
-
-    document.querySelector("#seal-package-btn")?.addEventListener("click", async () => {
-      const result = await this.prepareReleasePackage({
-        expectedVersion: this.version,
-        releaseScope: "all_compliant_cuts",
-      });
-      document.querySelector("#handoff-summary-line").textContent = result.ok
-        ? "Edits sealed. Choose “Send to studio” to review the delivery." : result.reason;
-    });
-
-    document.querySelector("#open-studio-handoff-btn")?.addEventListener("click", () => {
-      void this.reviewDelivery();
-    });
-
-    document.querySelector("#reconcile-studio-btn")?.addEventListener("click", () => {
-      void this.reconcileUnknownIntent();
-    });
-
-    document.querySelector("#run-benchmark-btn")?.addEventListener("click", () => {
-      void this.renderBenchmarkSuite();
-    });
-
-    this.localEditor = new LocalEditor(this);
+    bind("ask-publishers-btn", () => this.checkPublishers());
+    bind("ask-cutline-btn", () => this.askCutline());
+    bind("podcast-refresh-btn", () => this.refreshPodcast());
+    bind("reset-vault-btn", () => this.resetEdits());
+    for (const t of targets) {
+      bind("send-" + peers[t].id + "-btn", () => this.deliverSealedPackageToStudio(t));
+      bind("reconcile-" + peers[t].id + "-btn", () => this.reconcileUnknownIntent(null, t));
+    }
+    await recovery;
+    const drawer = byId("vault-witness-drawer");
+    if (drawer && this.witness) {
+      const { defineDrawer } = await import("../witness/oaw-write-witness-drawer.js");
+      defineDrawer();
+      drawer.attach?.(this.witness, { expanded: true, onReconcile: id => this.reconcileUnknownIntent(id) });
+    }
+    this.syncWitnessUi();
   }
 }
 
@@ -1759,10 +1048,8 @@ export class VaultApp {
   static page = new VaultPage();
 }
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && typeof document !== "undefined") {
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => { void VaultApp.page.initDom(); }, { once: true });
-  } else {
-    void VaultApp.page.initDom();
-  }
+    document.addEventListener("DOMContentLoaded", () => void VaultApp.page.initDom(), { once: true });
+  } else void VaultApp.page.initDom();
 }

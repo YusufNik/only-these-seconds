@@ -11,9 +11,9 @@ import { createOwnerLedger } from "../witness/owner-adapter.mjs";
 export class StudioPage {
   constructor() {
     this.stateVersion = 0;
-    this.selectedCutId = "promo_teaser";
+    this.selectedCutId = "radio_bulletin";
     this.complianceRecords = [];
-    this.ledger = createOwnerLedger("harborlight-studio-v1");
+    this.ledger = createOwnerLedger("harborlight-studio-v4");
     this.acceptedSnapshot = { mutationCount: 0, versions: {}, records: [], keyThumbprint: "" };
     this.audioUrls = [];
   }
@@ -30,12 +30,13 @@ export class StudioPage {
     }
 
     const selectEl = document.querySelector("#selected-cut-select");
+    if (selectEl) selectEl.value = this.selectedCutId;
     const draftBtn = document.querySelector("#select-draft-btn");
     const form = document.querySelector("#compliance-form");
     const refreshBtn = document.querySelector("#refresh-ledger-btn");
 
     draftBtn?.addEventListener("click", () => {
-      const cutId = selectEl ? selectEl.value : "promo_teaser";
+      const cutId = selectEl ? selectEl.value : "radio_bulletin";
       const res = this.selectDraft(cutId);
       this.setFeedback(res.ok ? res.message : res.reason, res.ok ? "ok" : "err");
     });
@@ -57,7 +58,8 @@ export class StudioPage {
       void this.refreshAcceptedLedger();
     });
 
-    document.querySelector("#studio-rev-pill").textContent = `Revision ${STUDIO_CATALOG.revision}`;
+    const revision = document.querySelector("#studio-rev-pill");
+    if (revision) revision.textContent = `Revision ${STUDIO_CATALOG.revision}`;
     this.renderEdls();
     this.renderStateVersion();
     void this.refreshAcceptedLedger();
@@ -96,13 +98,13 @@ export class StudioPage {
       return {
         ok: false,
         field: "cutId",
-        reason: `Unknown cut "${cutId}". Choose radio_feature or promo_teaser.`,
+        reason: `Unknown cut "${cutId}". Choose radio_bulletin.`,
       };
     }
     this.selectedCutId = cut.cutId;
     this.stateVersion += 1;
     const origSamples = cut.clips.reduce((acc, c) => acc + (c.endSample - c.startSample), 0);
-    const origSec = Number((origSamples / cut.sampleRate).toFixed(3));
+    const origSec = origSamples / cut.sampleRate;
     if (typeof document !== "undefined") {
       const sel = document.querySelector("#selected-cut-select");
       if (sel) sel.value = cut.cutId;
@@ -119,7 +121,7 @@ export class StudioPage {
       maxDurationSec: cut.maxDurationSec,
       slotCompliantBeforeWithdrawal: origSec >= cut.minDurationSec && origSec <= cut.maxDurationSec,
       stateVersion: this.stateVersion,
-      message: `${cut.title} runs for ${origSec.toFixed(2)} s. The slot allows ${cut.minDurationSec}–${cut.maxDurationSec} s.`,
+      message: `${cut.title} runs for ${origSec.toFixed(2)} s in a ${cut.minDurationSec}–${cut.maxDurationSec} s slot. ${cut.producerNote}`,
     };
   }
 
@@ -197,6 +199,12 @@ export class StudioPage {
       return stats;
     } catch (error) {
       console.error("Failed to refresh studio ledger", error);
+      if (typeof document !== "undefined") {
+        const message = document.createElement("p");
+        message.className = "status-banner err";
+        message.textContent = "Could not read this browser’s ledger. Check site storage and refresh.";
+        document.querySelector("#accepted-editions-list")?.replaceChildren(message);
+      }
       return this.acceptedSnapshot;
     }
   }
@@ -225,9 +233,9 @@ export class StudioPage {
       const head = document.createElement("div");
       head.className = "cut-head";
       const h3 = document.createElement("h3");
-      h3.textContent = cut.cutId === "promo_teaser" ? "Season 4 Promo Trailer" : "Documentary Feature";
+      h3.textContent = cut.title;
       const tag = document.createElement("span");
-      tag.className = cut.cutId === "promo_teaser" ? "pill pill-amber" : "pill";
+      tag.className = "pill pill-amber";
       tag.textContent = `${cut.minDurationSec}–${cut.maxDurationSec} s slot`;
       head.append(h3, tag);
 
@@ -251,11 +259,7 @@ export class StudioPage {
       for (const clip of cut.clips) {
         const tr = document.createElement("tr");
         const td1 = document.createElement("td");
-        td1.textContent = {
-          doc_full_interview: "Full interview",
-          teaser_hook_mid: "Sentence 3",
-          teaser_close_loaves: "Sentence 5",
-        }[clip.clipId] ?? clip.label;
+        td1.textContent = clip.label;
         const td2 = document.createElement("td");
         td2.className = "mono";
         td2.textContent = `${(clip.startSample / cut.sampleRate).toFixed(2)}s – ${(clip.endSample / cut.sampleRate).toFixed(2)}s`;
@@ -272,7 +276,7 @@ export class StudioPage {
       if (cut.producerNote) {
         const note = document.createElement("p");
         note.className = "cut-note";
-        note.textContent = "This trailer opens with Sentence 3 from the documentary.";
+        note.textContent = cut.producerNote;
         card.append(note);
       }
       list.append(card);
@@ -310,7 +314,7 @@ export class StudioPage {
     if (!stats.records.length) {
       const p = document.createElement("p");
       p.className = "status-banner";
-      p.textContent = "No editions saved yet. Send a cleared edit from the Narrator Vault, approve it here, then refresh the ledger to listen.";
+      p.textContent = "No editions saved yet. Send a cleared edit from the Contributor Vault, approve it here, then refresh the ledger to listen.";
       container.append(p);
       return;
     }
@@ -322,7 +326,7 @@ export class StudioPage {
       const top = document.createElement("div");
       top.className = "cut-head";
       const title = document.createElement("strong");
-      title.textContent = `Mill Street Bakery · Edition ${rec.resultVersion}`;
+      title.textContent = `School vote · Edition ${rec.resultVersion}`;
       const badge = document.createElement("span");
       badge.className = "pill pill-emerald";
       badge.textContent = "Signed receipt";
@@ -337,7 +341,7 @@ export class StudioPage {
       const meta = document.createElement("p");
       meta.className = "cut-meta";
       const cutCount = Array.isArray(rec.payload?.cuts) ? rec.payload.cuts.length : 0;
-      meta.textContent = `${cutCount} cleared ${cutCount === 1 ? "edit" : "edits"} · ${((rec.payload?.totalExcisedSamples || 0) / STUDIO_CATALOG.sampleRate).toFixed(2)} s removed`;
+      meta.textContent = `${cutCount} cleared ${cutCount === 1 ? "edit" : "edits"} · Revision ${rec.payload?.studioRevision ?? "unknown"}`;
       box.append(top, meta);
 
       const media = rec.attachment;

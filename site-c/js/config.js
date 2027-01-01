@@ -11,6 +11,6 @@ export const SYNDICATE_CONFIG = Object.freeze({
   selfNetworkName: "northquay_syndicate",
   selfNetworkUrl: "https://northquay-podcast.firebaseapp.com/northquay_syndicate",
   callerOrigin: "https://only-these-seconds.web.app",
-  callerLabel: "Only These Seconds (Narrator Vault)",
+  callerLabel: "Only These Seconds (Contributor Vault)",
   callerPageUrl: "https://only-these-seconds.web.app/",
 });

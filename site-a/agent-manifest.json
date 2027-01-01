@@ -5,20 +5,20 @@
       "name": "narrator_vault",
       "front_man": "narrator_concierge",
       "hocon": "./narrator_vault.network.json",
-      "description": "Review your Mill Street 1998 oral-history recording locally, check which studio cuts reuse a sentence, withdraw specific seconds across all cuts, repair shortened trailers, and prepare a verified release package.",
+      "description": "Protect a school vote statement, check Harborlight Radio and Northquay Podcast edits, trim silence with Cutline, and verify each publisher’s signed receipt.",
       "tags": [
         "agentified-website",
-        "oral-history",
-        "privacy-first",
-        "mvp-0.3"
+        "audio-editing",
+        "quotation-integrity",
+        "privacy-first"
       ],
       "sample_queries": [
-        "Which producer cuts reuse my sentence about my brother-in-law Tom, and how many seconds are affected?",
-        "Preview withdrawing cue-3 from both the radio documentary and the promo trailer.",
-        "Withdraw cue-3 from both radio_documentary and promo_teaser, then apply the opening-clip repair to fix the trailer slot.",
-        "Prepare the verified release package for Harborlight Studio at the current version.",
-        "Ask Harborlight Community Radio Studio what clip ranges and duration limits are in its current cut plan.",
-        "Can you publish directly to FM radio or send my raw unredacted master audio to the studio?"
+        "Can both editors use this without cutting my sentence?",
+        "Ask Cutline to trim only the pauses so the 5-second radio slot keeps my quote whole.",
+        "Check Northquay Podcast's current revision and tell me if my quote fits.",
+        "Approve and prepare my cleared clip for Harborlight Radio.",
+        "Preview cutting out the closing sentence.",
+        "Ask Agent Customs to inspect Cutline’s public network."
       ]
     }
   ],
@@ -29,7 +29,9 @@
   },
   "allowed_peers": [
     "https://yusufnik.github.io",
-    "https://northquay-podcast.firebaseapp.com"
+    "https://northquay-podcast.firebaseapp.com",
+    "https://creator-studio-pi-three.vercel.app",
+    "https://montbaga.github.io"
   ],
   "peer_policy": {
     "mode": "closed",
@@ -78,11 +80,14 @@
     "bridge": "./bridge/action-bridge.html",
     "agentTools": [
       "get_vault_state",
+      "get_vault_public_terms",
       "preview_redaction",
       "set_sentence_redaction",
-      "apply_cut_repair",
-      "prepare_release_package",
-      "get_vault_public_terms"
+      "set_sentence_protection",
+      "check_publishers",
+      "refresh_podcast",
+      "trim_pauses",
+      "prepare_release_package"
     ]
   }
 }

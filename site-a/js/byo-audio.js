@@ -93,11 +93,13 @@ export class LocalEditor {
     this.page = page;
     this.recording = null;
     this.spans = new Map();
+    this.protectedSpans = new Map();
     this.generation = 0;
     this.audio = byId("byo-audio-input");
     this.captions = byId("byo-vtt-input");
     this.player = byId("master-audio-player");
     this.canvas = byId("master-waveform");
+    if (!this.audio || !this.captions || !this.player || !this.canvas) return;
     this.audio.addEventListener("change", () => {
       if (!this.audio.files.length) return;
       if (this.active) this.captions.value = "";
@@ -105,10 +107,20 @@ export class LocalEditor {
     });
     this.captions.addEventListener("change", () => void this.load());
     this.audio.disabled = this.captions.disabled = false;
-    byId("byo-return-btn").addEventListener("click", () => this.restoreTape());
-    byId("byo-mark-btn").addEventListener("click", () => {
+    byId("byo-return-btn")?.addEventListener("click", () => this.restoreTape());
+    byId("byo-protect-btn")?.addEventListener("click", () => {
       if (!this.selection) return;
-      this.spans.set(this.spanKey(this.selection), this.selection);
+      const key = this.spanKey(this.selection);
+      this.spans.delete(key);
+      this.protectedSpans.set(key, this.selection);
+      this.select(null);
+      void this.rebuild();
+    });
+    byId("byo-mark-btn")?.addEventListener("click", () => {
+      if (!this.selection) return;
+      const key = this.spanKey(this.selection);
+      this.protectedSpans.delete(key);
+      this.spans.set(key, this.selection);
       this.select(null);
       void this.rebuild();
     });
@@ -142,7 +154,10 @@ export class LocalEditor {
         cues = recordingCues(recording.masterWav.sampleCount);
       }
       if (generation !== this.generation) return;
-      if (this.recording?.sourceFingerprint !== recording.sourceFingerprint) this.spans.clear();
+      if (this.recording?.sourceFingerprint !== recording.sourceFingerprint) {
+        this.spans.clear();
+        this.protectedSpans.clear();
+      }
       this.recording = recording;
       this.cues = cues;
       this.page.stopPreview?.();
@@ -151,14 +166,19 @@ export class LocalEditor {
       this.player.src = this.url;
       this.player.setAttribute("aria-label", "Your original recording");
       document.body.classList.add("local-recording");
-      document.querySelector(".brand").setAttribute("href", "#tape-section");
-      document.querySelector('nav a[href="#cuts-section"]').textContent = "Your edits";
-      byId("byo-return-btn").hidden = false;
-      byId("byo-selection").hidden = false;
-      byId("master-wave-status").textContent = "Your recording · " + recording.masterWav.durationSec.toFixed(2) + " s";
-      byId("master-meta-badge").textContent = "48 kHz · Mono · PCM16 · SHA-256 " + recording.sourceFingerprint.slice(0, 12);
-      byId("master-meta-badge").title = recording.sourceFingerprint;
-      status.textContent = captionWarning + "Local only. Drag across the waveform or choose a line below to remove it from both edits.";
+      document.querySelector(".brand")?.setAttribute("href", "#stage-what-i-said");
+      const retBtn = byId("byo-return-btn");
+      if (retBtn) retBtn.hidden = false;
+      const selBox = byId("byo-selection");
+      if (selBox) selBox.hidden = false;
+      const waveStatus = byId("master-wave-status");
+      if (waveStatus) waveStatus.textContent = "Your recording · " + recording.masterWav.durationSec.toFixed(2) + " s";
+      const metaBadge = byId("master-meta-badge");
+      if (metaBadge) {
+        metaBadge.textContent = "Stays in this browser · SHA-256 " + recording.sourceFingerprint.slice(0, 12);
+        metaBadge.title = recording.sourceFingerprint;
+      }
+      status.textContent = captionWarning + "Local only (0 uploads). Drag across the waveform to protect a quote or cut out a private span.";
       this.select(null);
       await this.rebuild();
     } catch {
@@ -172,32 +192,44 @@ export class LocalEditor {
     ++this.generation;
     this.page.stopPreview?.();
     this.player.src = this.page.masterUrl;
-    this.player.setAttribute("aria-label", "Original interview with Maren");
-    URL.revokeObjectURL(this.url);
+    this.player.setAttribute("aria-label", "Original school vote statement");
+    if (this.url) URL.revokeObjectURL(this.url);
     this.recording = this.cues = this.selection = this.plans = this.url = null;
     this.sourceFile = this.decoding = null;
     this.spans.clear();
+    this.protectedSpans.clear();
     this.audio.value = this.captions.value = "";
-    byId("byo-status").textContent = "Audio and captions stay in this tab. Download your edits before leaving.";
-    byId("byo-return-btn").hidden = byId("byo-selection").hidden = true;
-    byId("master-wave-status").textContent = "Original tape · " + this.page.masterWav.durationSec.toFixed(1) + " s";
-    byId("master-meta-badge").textContent = "Hidden file tags stripped on export";
-    byId("master-meta-badge").removeAttribute("title");
-    byId("cue-list").replaceChildren();
+    const status = byId("byo-status");
+    if (status) status.textContent = "Audio and captions stay in this tab. Download your edits before leaving.";
+    const retBtn = byId("byo-return-btn");
+    const selBox = byId("byo-selection");
+    if (retBtn) retBtn.hidden = true;
+    if (selBox) selBox.hidden = true;
+    const waveStatus = byId("master-wave-status");
+    if (waveStatus && this.page.masterWav) waveStatus.textContent = "Original recording · " + this.page.masterWav.durationSec.toFixed(2) + " s";
+    const metaBadge = byId("master-meta-badge");
+    if (metaBadge) {
+      metaBadge.textContent = "Hidden file tags stripped on export";
+      metaBadge.removeAttribute("title");
+    }
+    byId("cue-list")?.replaceChildren();
     document.body.classList.remove("local-recording");
-    document.querySelector(".brand").setAttribute("href", "#hero-heading");
-    document.querySelector('nav a[href="#cuts-section"]').textContent = "Studio Edits";
-    this.page.renderAll();
-    this.page.setFeedback("Maren’s tape is back with your previous edits.", "ok");
+    document.querySelector(".brand")?.setAttribute("href", "#hero-heading");
+    this.page.renderAll?.();
+    this.page.setFeedback?.("Returned to the school vote recording.", "ok");
   }
 
   spanKey(span) { return span.startSample + "-" + span.endSample; }
 
   select(span) {
     this.selection = span;
-    byId("byo-selection-time").textContent = span ? range(span) : "Drag to select a span";
-    byId("byo-mark-btn").disabled = !span;
-    this.page.drawMasterWaveform();
+    const timeEl = byId("byo-selection-time");
+    if (timeEl) timeEl.textContent = span ? range(span) : "Drag across the waveform to select a span";
+    const markBtn = byId("byo-mark-btn");
+    if (markBtn) markBtn.disabled = !span;
+    const protBtn = byId("byo-protect-btn");
+    if (protBtn) protBtn.disabled = !span;
+    this.page.drawMasterWaveform?.();
   }
 
   bindSelection() {
@@ -237,6 +269,7 @@ export class LocalEditor {
 
   async reset() {
     this.spans.clear();
+    this.protectedSpans.clear();
     this.select(null);
     await this.rebuild();
   }
@@ -244,30 +277,38 @@ export class LocalEditor {
   async rebuild() {
     const recording = this.recording;
     const spans = [...this.spans.values()];
+    const keptWhole = [...this.protectedSpans.values()];
     const plans = recordingPlans(recording.masterWav.sampleCount, this.cues, spans);
     this.plans = plans;
-    this.page.drawMasterWaveform();
+    this.page.drawMasterWaveform?.();
     this.renderCues();
-    // Immediately retire stale downloads while hashing the new files.
-    this.page.renderDerivativeCuts(null);
+    this.page.renderDerivativeCuts?.(null);
     const result = await redactAllCuts({ masterWav: recording.masterWav, masterCues: this.cues,
       cutPlans: plans, withdrawnIntervals: spans });
     if (this.plans !== plans) return;
-    this.page.renderDerivativeCuts(result);
-    this.page.setFeedback(spans.length
-      ? "The promo reuses your selection. Removed " + (result.cuts[0].excisedSamples / SAMPLE_RATE).toFixed(2) + " s from each edit. Listen below."
-      : "The promo pairs your selection with the closing line. It starts with the middle line until you select one.", "ok");
+    this.page.renderDerivativeCuts?.(result, { localProtected: keptWhole });
+    const parts = [];
+    if (keptWhole.length) parts.push(`${keptWhole.length} protected span(s) kept intact`);
+    if (spans.length) parts.push(`${(result.cuts[0].excisedSamples / SAMPLE_RATE).toFixed(2)} s cut out cleanly`);
+    this.page.setFeedback?.(
+      parts.length
+        ? `Your local recording updated: ${parts.join(" · ")}. Listen or download below.`
+        : "Your recording is loaded locally (0 uploads). Mark a span to protect whole or cut out.",
+      "ok",
+    );
   }
 
   renderCues() {
     const list = byId("cue-list");
+    if (!list) return;
     const cueKeys = new Set(this.cues.map(c => this.spanKey(c)));
-    const extras = [...this.spans.values()].filter(span => !cueKeys.has(this.spanKey(span)));
+    const extras = [...this.spans.values(), ...this.protectedSpans.values()].filter(span => !cueKeys.has(this.spanKey(span)));
     const rows = [...extras, ...this.cues].map(cue => {
       const key = this.spanKey(cue);
       const removed = this.spans.has(key);
+      const keptWhole = this.protectedSpans.has(key);
       const row = document.createElement("div");
-      row.className = "cue-row" + (removed ? " withdrawn" : "");
+      row.className = "cue-row" + (removed ? " withdrawn" : keptWhole ? " protected" : "");
       const time = document.createElement("span");
       time.className = "cue-time";
       time.textContent = range(cue);
@@ -280,19 +321,35 @@ export class LocalEditor {
       play.type = "button";
       play.className = "btn btn-secondary btn-sm";
       play.textContent = "Play";
-      play.addEventListener("click", () => this.page.playCuePreview(cue));
+      play.addEventListener("click", () => this.page.playCuePreview?.(cue));
+      const prot = document.createElement("button");
+      prot.type = "button";
+      prot.className = "btn btn-sm " + (keptWhole ? "btn-mint" : "btn-secondary");
+      prot.textContent = keptWhole ? "Kept whole ✓" : "Keep whole";
+      prot.addEventListener("click", () => {
+        if (keptWhole) this.protectedSpans.delete(key);
+        else {
+          this.spans.delete(key);
+          this.protectedSpans.set(key, timedSpan(cue.startSample, cue.endSample));
+        }
+        this.select(null);
+        void this.rebuild();
+      });
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = "btn btn-sm " + (removed ? "btn-secondary" : "btn-vermilion");
       toggle.dataset.toggleCue = cue.id || key;
-      toggle.textContent = removed ? "Restore" : "Keep Private";
+      toggle.textContent = removed ? "Restore" : "Cut out";
       toggle.addEventListener("click", () => {
         if (removed) this.spans.delete(key);
-        else this.spans.set(key, timedSpan(cue.startSample, cue.endSample));
+        else {
+          this.protectedSpans.delete(key);
+          this.spans.set(key, timedSpan(cue.startSample, cue.endSample));
+        }
         this.select(null);
         void this.rebuild();
       });
-      controls.append(play, toggle);
+      controls.append(play, prot, toggle);
       row.append(time, text, controls);
       return row;
     });

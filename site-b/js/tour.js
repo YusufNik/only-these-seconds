@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Both origins are deployed independently. Only a visitor opening the tour contacts GitHub.
-const dialog = document.querySelector("#tour-dialog");
-const screen = dialog.querySelector(".tour-screen");
-const error = dialog.querySelector(".tour-error");
+// Optional local tour. Never substitute a recording of an earlier edition.
+const dialog = globalThis.document?.querySelector("#tour-dialog");
+const screen = dialog?.querySelector(".tour-screen");
+const error = dialog?.querySelector(".tour-error");
 
 function openTour() {
-  if (dialog.open) return;
+  if (!dialog || !screen || !error || dialog.open) return;
+  const source = dialog.dataset.tourSrc || error.querySelector("a")?.href;
+  if (!source) return;
   for (const audio of document.querySelectorAll("audio")) audio.pause();
   error.hidden = true;
   const video = document.createElement("video");
@@ -20,11 +22,10 @@ function openTour() {
   captions.label = "English";
   captions.src = "./demo/tour.vtt";
   video.append(captions);
-  // Keep the published demo available until the v2 release goes live.
   video.addEventListener("error", () => {
     if (!dialog.open || !video.isConnected) return;
-    const fallback = error.querySelector("a").href;
-    if (video.src !== fallback) video.src = fallback;
+    const fallback = error.querySelector("a")?.href;
+    if (fallback && video.src !== fallback) video.src = fallback;
     else error.hidden = false;
   });
   screen.append(video);
@@ -35,12 +36,12 @@ function openTour() {
     video.remove();
   }, { once: true });
   dialog.showModal();
-  video.src = "https://github.com/YusufNik/only-these-seconds/releases/download/v2.0.0/only-these-seconds-demo.mp4";
+  video.src = source;
 }
 
-for (const trigger of document.querySelectorAll("[data-open-tour]")) {
+for (const trigger of globalThis.document?.querySelectorAll("[data-open-tour]") ?? []) {
   trigger.addEventListener("click", openTour);
 }
-dialog.addEventListener("click", event => {
+dialog?.addEventListener("click", event => {
   if (event.target === dialog) dialog.close();
 });

@@ -7,14 +7,13 @@ import { auditEditions, playableWav } from "./edition-audit.js";
 import {
   cutsForRevision,
   durationOf,
-  evaluateWithdrawal,
-  EXCLUSIVITY_RULE,
+  evaluateClips,
+  withRevisionLock,
   getSyndicatePlanSnapshot,
   getSyndicateTermsSnapshot,
   readLiveRevision,
   REVISION_KEY,
   REVISIONS,
-  SOURCE_CUES,
   SYNDICATE_CATALOG,
   TOTAL_SAMPLES,
   writeLiveRevision,
@@ -37,7 +36,7 @@ export class SyndicatePage {
     this.live = readLiveRevision(environment);
     this.stateVersion = 0;
     this.clearanceRecords = [];
-    this.ledger = createOwnerLedger("northquay-syndicate-v1");
+    this.ledger = createOwnerLedger("northquay-syndicate-v4");
     this.acceptedSnapshot = { mutationCount: 0, versions: {}, records: [], keyThumbprint: "" };
     this.audioUrls = [];
   }
@@ -94,6 +93,10 @@ export class SyndicatePage {
     };
   }
 
+  publishRevision(revision) {
+    return withRevisionLock(() => this.selectRevision(revision));
+  }
+
   selectRevision(revision) {
     if (!REVISIONS.includes(revision)) {
       return { ok: false, field: "revision", reason: `Unknown revision "${revision}". Choose ${REVISIONS.join(" or ")}.` };
@@ -106,11 +109,10 @@ export class SyndicatePage {
     const saved = writeLiveRevision(revision, this.environment);
     this.live = { revision, revisionSource: saved ? "first_party_storage" : "this_tab" };
     this.stateVersion += 1;
-    const change = revision === 3 ? "The social audiogram is now in the plan." : "The social audiogram is no longer in the plan.";
-    const message = [
-      `Revision ${revision} is live. ${change} Approvals for the previous revision are out of date.`,
-      saved ? "" : "This browser blocked storage, so the change lasts only until you close or reload this page.",
-    ].filter(Boolean).join(" ");
+    const change = revision === 3 ? "The social headline omits “not”. Check both cuts again in the vault." : "The social headline is no longer in the plan.";
+    const message = saved
+      ? `Revision ${revision} is live. ${change} Approvals for the previous revision are out of date.`
+      : `Revision ${revision} is a preview in this tab only. Allow site storage to publish it to the vault.`;
     if (typeof document !== "undefined") {
       this.renderRevision();
       this.setBanner("#revision-feedback", message, saved ? "ok" : "warn");
@@ -196,19 +198,21 @@ export class SyndicatePage {
   // ----- Page -----
 
   initDom() {
-    document.querySelector("#syndicate-origin-pill").title = window.location.origin;
-    document.querySelector("#switch-to-narrator").href = SYNDICATE_CONFIG.callerPageUrl;
+    const origin = document.querySelector("#syndicate-origin-pill");
+    if (origin) origin.title = window.location.origin;
+    const link = document.querySelector("#switch-to-narrator");
+    if (link) link.href = SYNDICATE_CONFIG.callerPageUrl;
 
     for (const button of document.querySelectorAll("[data-revision]")) {
-      button.addEventListener("click", () => this.selectRevision(Number(button.dataset.revision)));
+      button.addEventListener("click", () => this.publishRevision(Number(button.dataset.revision)));
     }
-    document.querySelector("#clearance-form").addEventListener("submit", (event) => {
+    document.querySelector("#clearance-form")?.addEventListener("submit", (event) => {
       event.preventDefault();
       const input = document.querySelector("#editor-note-input");
       // The form approves what is on screen, so it sends the version the page last drew.
       const result = this.recordClearance({
         editionId: SYNDICATE_CATALOG.editionId,
-        editorNote: input.value,
+        editorNote: input?.value,
         expectedVersion: this.renderedVersion,
       });
       if (result.ok) {
@@ -220,7 +224,7 @@ export class SyndicatePage {
         this.setBanner("#clearance-feedback", reason, "err");
       }
     });
-    document.querySelector("#refresh-ledger-btn").addEventListener("click", () => void this.refreshLedger());
+    document.querySelector("#refresh-ledger-btn")?.addEventListener("click", () => void this.refreshLedger());
     window.addEventListener("storage", (event) => {
       if (event.key !== REVISION_KEY && event.key !== null) return;
       if (this.syncRevision()) {
@@ -254,15 +258,24 @@ export class SyndicatePage {
   renderTape(cut) {
     const tape = el("div", "tape");
     tape.setAttribute("role", "img");
-    const used = new Set(cut.clips.map((c) => c.cueId));
-    const names = cut.clips.map((c) => SOURCE_CUES[c.cueId].number);
-    tape.setAttribute("aria-label", `Uses sentences ${names.join(", ")} of 5. Sentence 1 is reserved.`);
-    for (const [cueId, cue] of Object.entries(SOURCE_CUES)) {
-      const state = used.has(cueId) ? "used" : cueId === EXCLUSIVITY_RULE.cueId ? "reserved" : "";
-      const part = el("span", `tape-part ${state}`.trim(), String(cue.number));
-      part.style.left = `${(cue.startSample / TOTAL_SAMPLES) * 100}%`;
-      part.style.width = `${((cue.endSample - cue.startSample) / TOTAL_SAMPLES) * 100}%`;
+    const intact = evaluateClips(cut, cut.clips).ok;
+    tape.setAttribute("aria-label", intact
+      ? "Both sentences are intact."
+      : "The headline cuts the word “not” from sentence one.");
+    for (const [index, clip] of cut.clips.entries()) {
+      const part = el("span", "tape-part used", String(index + 1));
+      part.style.left = `${(clip.startSample / TOTAL_SAMPLES) * 100}%`;
+      part.style.width = `${((clip.endSample - clip.startSample) / TOTAL_SAMPLES) * 100}%`;
       tape.append(part);
+    }
+    if (!intact) {
+      const missing = el("span", "tape-part missing");
+      const start = cut.clips[0].endSample;
+      const end = cut.clips[1].startSample;
+      missing.title = `“not” removed at ${seconds(start)}–${seconds(end)} s`;
+      missing.style.left = `${(start / TOTAL_SAMPLES) * 100}%`;
+      missing.style.width = `${((end - start) / TOTAL_SAMPLES) * 100}%`;
+      tape.append(missing);
     }
     return tape;
   }
@@ -291,7 +304,7 @@ export class SyndicatePage {
         const row = el("tr");
         const range = el("td", "num", `${seconds(c.startSample)}–${seconds(c.endSample)} s`);
         range.title = `Samples ${c.startSample.toLocaleString("en")} to ${c.endSample.toLocaleString("en")} (exclusive)`;
-        row.append(el("td", "", `Sentence ${SOURCE_CUES[c.cueId].number}`), range, el("td", "num", `${seconds(c.endSample - c.startSample)} s`));
+        row.append(el("td", "", c.label), range, el("td", "num", `${seconds(c.endSample - c.startSample)} s`));
         tbody.append(row);
       }
       table.append(thead, tbody);
@@ -305,26 +318,14 @@ export class SyndicatePage {
     if (!list) return;
     list.replaceChildren();
     for (const cut of cutsForRevision(this.revision)) {
-      const { unrepaired, repairs } = evaluateWithdrawal(cut);
+      const result = evaluateClips(cut, cut.clips);
       const block = el("div", "repair-block");
-      block.append(el("h3", "", cut.title));
-      block.append(el("p", "cut-meta", unrepaired.ok
-        ? `Without Sentence 3 it runs ${unrepaired.durationSec.toFixed(2)} s and needs no repair.`
-        : `Without Sentence 3 it runs ${unrepaired.durationSec.toFixed(2)} s, ${unrepaired.shortfallSec.toFixed(2)} s under the ${cut.minDurationSec} s minimum.`));
-      const rows = el("ul", "repair-rows");
-      for (const repair of repairs) {
-        const row = el("li", repair.ok ? "accepted" : "refused");
-        const why = {
-          EXCLUSIVITY_CONFLICT: "Reserved for another publisher’s trailer.",
-          NOT_PREAPPROVED: "Fits the length, but it isn’t our approved repair.",
-          CLEARED: `Fits the ${cut.minDurationSec}–${cut.maxDurationSec} s limit.`,
-        }[repair.code] || repair.reason;
-        const text = el("div");
-        text.append(el("strong", "", `Add Sentence ${SOURCE_CUES[repair.cueId].number}`), el("span", "", why));
-        row.append(text, el("span", "num", `${repair.durationSec.toFixed(2)} s`), el("span", `pill ${repair.ok ? "pill-ok" : "pill-no"}`, repair.ok ? "Accepted" : "Refused"));
-        rows.append(row);
-      }
-      block.append(rows);
+      const message = result.ok
+        ? "The chapter keeps both sentences, including “not”."
+        : "The headline drops “not” at 1.86–2.07 seconds. Keep the quote whole by trimming the pauses instead. Both sentences fit in 4.10 seconds.";
+      block.append(el("h3", "", cut.title),
+        el("span", result.ok ? "pill pill-ok" : "pill pill-no", result.ok ? "Sentence intact" : "Blocked"),
+        el("p", "cut-meta", message));
       list.append(block);
     }
   }
@@ -350,11 +351,14 @@ export class SyndicatePage {
     for (const url of this.audioUrls) URL.revokeObjectURL(url);
     this.audioUrls = [];
     const audit = auditEditions(stats);
-    document.querySelector("#metric-mutations").textContent = String(stats.mutationCount);
-    document.querySelector("#metric-editions").textContent = String(stats.records.length);
-    document.querySelector("#metric-duplicates").textContent = String(audit.duplicates);
-
+    for (const [id, count] of Object.entries({
+      mutations: stats.mutationCount, editions: stats.records.length, duplicates: audit.duplicates,
+    })) {
+      const field = document.querySelector(`#metric-${id}`);
+      if (field) field.textContent = String(count);
+    }
     const container = document.querySelector("#accepted-editions-list");
+    if (!container) return;
     container.replaceChildren();
     if (audit.countMismatch || audit.duplicates) {
       const warning = el("p", "status-banner err", [
@@ -382,9 +386,8 @@ export class SyndicatePage {
       badge.textContent = "Audio missing or damaged";
     };
     if (missingAudio) flagMissing();
-    top.append(el("h3", "", `Mill Street Bakery · Edition ${record.resultVersion}`), badge);
-    const removed = seconds(record.payload?.totalExcisedSamples || 0);
-    box.append(top, el("p", "cut-meta", `Approved for Revision ${record.payload?.studioRevision ?? "unknown"} · ${removed} s removed`));
+    top.append(el("h3", "", `School vote · Edition ${record.resultVersion}`), badge);
+    box.append(top, el("p", "cut-meta", `Approved for Revision ${record.payload?.studioRevision ?? "unknown"}`));
     for (const cut of record.attachment?.cuts || []) {
       if (!cut) continue;
       const row = el("div", "accepted-cut");

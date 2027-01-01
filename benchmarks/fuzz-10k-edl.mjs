@@ -1,19 +1,13 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Reproducible 10,000-case randomized PCM redaction & fail-closed EDL fuzz benchmark.
-// Compares deterministic source-coordinate propagation (pcm-redactor.js) against a naive
-// first-occurrence redactor across 8,000 valid multi-cut EDLs + 2,000 adversarial malformed EDLs.
-
+// Each trial checks a randomized multi-cut withdrawal and a quotation attack.
+// The first 2,000 also exercise malformed producer plans as an independent guard.
+import assert from "node:assert/strict";
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { parsePcm16MonoWav, redactAllCuts, SAMPLE_RATE } from "../site-a/js/pcm-redactor.js";
+import { QUOTE_ATTACKS, naiveFirstOccurrenceBaseline, runQuoteTrial } from "../site-a/js/benchmark-suite.js";
+import { INTERVIEW_FIXTURE } from "../site-a/js/interview-data.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = path.join(__dirname, "results");
-fs.mkdirSync(OUT_DIR, { recursive: true });
-
-// Deterministic PRNG (mulberry32) so every judge reproduces bit-identical results.
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
@@ -26,12 +20,8 @@ function mulberry32(seed) {
 }
 
 function buildSyntheticMaster(totalSamples) {
-  // Unique non-zero tagged sample values encoding exact source sample index mod 29000 + 1000
-  // plus a distinct negative marker (-27777) inside forbidden ranges during verification.
-  const samples = new Int16Array(totalSamples);
-  for (let i = 0; i < totalSamples; i++) {
-    samples[i] = ((i * 37) % 24000) - 12000;
-  }
+  const random = mulberry32(9927);
+  const samples = Int16Array.from({ length: totalSamples }, () => Math.floor(random() * 65536) - 32768);
   const pcmBytes = new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength);
   const infoSub = Buffer.from("INFOICMT\x18\x00\x00\x00PRIVATE-HANDLE-FUZZ-99\x00\x00", "binary");
   const listChunk = Buffer.concat([Buffer.from("LIST"), Buffer.alloc(4), infoSub]);
@@ -55,274 +45,244 @@ function buildSyntheticMaster(totalSamples) {
   return parsePcm16MonoWav(new Uint8Array(Buffer.concat([riff, body])), { expectedSampleRate: SAMPLE_RATE });
 }
 
-function mergeIntervals(list) {
-  if (!list.length) return [];
-  const sorted = [...list].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const out = [sorted[0].slice()];
-  for (let i = 1; i < sorted.length; i++) {
-    const [s, e] = sorted[i];
-    const last = out[out.length - 1];
-    if (s <= last[1]) last[1] = Math.max(last[1], e);
-    else out.push([s, e]);
-  }
-  return out;
-}
+const SEED = 20270101;
+const TRIALS = 10_000;
+const MALFORMED = 2000;
+const MASTER_SAMPLES = 96_000;
+const PURPOSES = INTERVIEW_FIXTURE.allowedPurposes;
 
-function naiveFirstOccurrenceLeak(cutPlans, withdrawnIntervals) {
-  // Naive baseline: removes each withdrawn interval only from the FIRST clip in the FIRST cut that touches it.
-  let leaked = 0;
-  for (const w of withdrawnIntervals) {
-    let alreadyCutOnce = false;
-    for (const cut of cutPlans) {
-      if (!w.purposes.includes(cut.purpose)) continue;
-      for (const cl of cut.clips) {
-        const ov = Math.max(0, Math.min(cl.endSample, w.endSample) - Math.max(cl.startSample, w.startSample));
-        if (ov > 0) {
-          if (!alreadyCutOnce) alreadyCutOnce = true;
-          else leaked += ov;
-        }
+function generatePrivacyCase(randInt, rng) {
+  const numCuts = randInt(2, 4);
+  const numWithdrawals = randInt(1, 3);
+  const cutPlans = [];
+  const sharedHotStart = randInt(4000, MASTER_SAMPLES - 24000);
+  const sharedHotEnd = sharedHotStart + randInt(2400, 12000);
+
+  for (let c = 0; c < numCuts; c++) {
+    const purpose = PURPOSES[c % PURPOSES.length];
+    const numClips = randInt(1, 4);
+    const clips = [];
+    for (let k = 0; k < numClips; k++) {
+      // Deliberately reuse the hot region ~65% of the time so multi-cut propagation is heavily stressed
+      if (k === 0 && rng() < 0.65) {
+        const padL = randInt(0, Math.min(3000, sharedHotStart));
+        const padR = randInt(0, Math.min(3000, MASTER_SAMPLES - sharedHotEnd));
+        clips.push({ clipId: `c${c}_k${k}`, label: "Clip", startSample: sharedHotStart - padL, endSample: sharedHotEnd + padR });
+      } else {
+        const s = randInt(0, MASTER_SAMPLES - 2000);
+        const e = randInt(s + 500, Math.min(MASTER_SAMPLES, s + 22000));
+        clips.push({ clipId: `c${c}_k${k}`, label: "Clip", startSample: s, endSample: e });
       }
     }
-  }
-  return leaked;
-}
-
-async function main() {
-  const SEED = 20270101;
-  const VALID_CASES = 8000;
-  const ADVERSARIAL_CASES = 2000;
-  const TOTAL_CASES = VALID_CASES + ADVERSARIAL_CASES;
-  const MASTER_SAMPLES = 96000; // 2.00s at 48 kHz (fast byte-level full PCM verification over 10,000 cases!)
-  const PURPOSES = ["radio_documentary", "promo_teaser", "podcast_episode", "archive_reading_room"];
-
-  const rng = mulberry32(SEED);
-  const randInt = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
-
-  const master = buildSyntheticMaster(MASTER_SAMPLES);
-  const tStart = performance.now();
-
-  let validPassed = 0;
-  let validFailed = 0;
-  let totalForbiddenSurvived = 0;
-  let totalExcessCutSamples = 0;
-  let totalMetadataChunksLeaked = 0;
-  let totalExcisedSamples = 0;
-  let totalNaiveLeakedSamples = 0;
-  let casesWithNaiveLeak = 0;
-  let totalWavBytesChecked = 0;
-  const validFailures = [];
-
-  for (let i = 0; i < VALID_CASES; i++) {
-    const numCuts = randInt(2, 4);
-    const numWithdrawals = randInt(1, 3);
-    const cutPlans = [];
-    const sharedHotStart = randInt(4000, MASTER_SAMPLES - 24000);
-    const sharedHotEnd = sharedHotStart + randInt(2400, 12000);
-
-    for (let c = 0; c < numCuts; c++) {
-      const purpose = PURPOSES[c % PURPOSES.length];
-      const numClips = randInt(1, 4);
-      const clips = [];
-      for (let k = 0; k < numClips; k++) {
-        // Deliberately reuse the hot region ~65% of the time so multi-cut propagation is heavily stressed
-        if (k === 0 && rng() < 0.65) {
-          const padL = randInt(0, Math.min(3000, sharedHotStart));
-          const padR = randInt(0, Math.min(3000, MASTER_SAMPLES - sharedHotEnd));
-          clips.push({ clipId: `c${c}_k${k}`, label: "Clip", startSample: sharedHotStart - padL, endSample: sharedHotEnd + padR });
-        } else {
-          const s = randInt(0, MASTER_SAMPLES - 2000);
-          const e = randInt(s + 500, Math.min(MASTER_SAMPLES, s + 22000));
-          clips.push({ clipId: `c${c}_k${k}`, label: "Clip", startSample: s, endSample: e });
-        }
-      }
-      cutPlans.push({
-        cutId: `cut_${c}`,
-        title: `Cut ${c}`,
-        purpose,
-        sampleRate: SAMPLE_RATE,
-        revision: 1,
-        minDurationSec: 0.05,
-        maxDurationSec: 10.0,
-        clips,
-      });
-    }
-
-    const withdrawnIntervals = [
-      {
-        startSample: sharedHotStart,
-        endSample: sharedHotEnd,
-        purposes: PURPOSES.filter(() => rng() < 0.75),
-      },
-    ];
-    if (withdrawnIntervals[0].purposes.length === 0) withdrawnIntervals[0].purposes.push(PURPOSES[0], PURPOSES[1]);
-    for (let w = 1; w < numWithdrawals; w++) {
-      const s = randInt(0, MASTER_SAMPLES - 2000);
-      const e = randInt(s + 200, Math.min(MASTER_SAMPLES, s + 12000));
-      const pList = PURPOSES.filter(() => rng() < 0.6);
-      if (pList.length === 0) pList.push(PURPOSES[w % PURPOSES.length]);
-      withdrawnIntervals.push({ startSample: s, endSample: e, purposes: pList });
-    }
-
-    const naiveLeak = naiveFirstOccurrenceLeak(cutPlans, withdrawnIntervals);
-    totalNaiveLeakedSamples += naiveLeak;
-    if (naiveLeak > 0) casesWithNaiveLeak++;
-
-    const res = await redactAllCuts({
-      masterWav: master,
-      masterCues: [],
-      cutPlans,
-      withdrawnIntervals,
-      allowedPurposes: PURPOSES,
-    });
-
-    if (!res.ok) {
-      validFailed++;
-      if (validFailures.length < 5) validFailures.push({ caseIndex: i, reason: res.reason });
-      continue;
-    }
-
-    // Independent mathematical & byte-level verification of EVERY exported WAV!
-    let caseOk = true;
-    for (let c = 0; c < cutPlans.length; c++) {
-      const plan = cutPlans[c];
-      const outCut = res.cuts[c];
-      totalWavBytesChecked += outCut.wavBytes.byteLength;
-
-      // 1. Check RIFF/LIST metadata absence directly in raw exported WAV bytes
-      const parsedOut = parsePcm16MonoWav(outCut.wavBytes, { expectedSampleRate: SAMPLE_RATE });
-      if (parsedOut.strippedMetadataChunks.length !== 0 || Buffer.from(outCut.wavBytes).includes(Buffer.from("PRIVATE-HANDLE"))) {
-        totalMetadataChunksLeaked++;
-        caseOk = false;
-      }
-
-      // 2. Independently compute exact expected kept samples by subtracting merged purpose-matching intervals
-      const activeW = mergeIntervals(
-        withdrawnIntervals.filter((w) => w.purposes.includes(plan.purpose)).map((w) => [w.startSample, w.endSample]),
-      );
-      let expectedKept = 0;
-      let expectedExcised = 0;
-      for (const cl of plan.clips) {
-        let len = cl.endSample - cl.startSample;
-        let cutHere = 0;
-        for (const [ws, we] of activeW) {
-          cutHere += Math.max(0, Math.min(cl.endSample, we) - Math.max(cl.startSample, ws));
-        }
-        expectedExcised += cutHere;
-        expectedKept += len - cutHere;
-      }
-
-      if (parsedOut.sampleCount !== expectedKept) {
-        const diff = Math.abs(parsedOut.sampleCount - expectedKept);
-        if (parsedOut.sampleCount > expectedKept) totalForbiddenSurvived += diff;
-        else totalExcessCutSamples += diff;
-        caseOk = false;
-      }
-      if (outCut.survivingForbiddenSamples !== 0) {
-        totalForbiddenSurvived += outCut.survivingForbiddenSamples;
-        caseOk = false;
-      }
-      totalExcisedSamples += expectedExcised;
-    }
-
-    if (caseOk) validPassed++;
-    else {
-      validFailed++;
-      if (validFailures.length < 5) validFailures.push({ caseIndex: i, reason: "Independent byte/sample mismatch" });
-    }
-  }
-
-  // Adversarial fail-closed EDLs (2,000 randomized invalid cases across 7 attack classes)
-  const attackClasses = [
-    "unapproved_purpose",
-    "speed_warp",
-    "pitch_shift",
-    "out_of_bounds_end",
-    "negative_start",
-    "inverted_range",
-    "sample_rate_mismatch",
-  ];
-  let adversarialBlocked = 0;
-  let adversarialSlipped = 0;
-  const classCounts = Object.fromEntries(attackClasses.map((k) => [k, { total: 0, blocked: 0 }]));
-
-  for (let i = 0; i < ADVERSARIAL_CASES; i++) {
-    const kind = attackClasses[i % attackClasses.length];
-    classCounts[kind].total++;
-    const clip = { clipId: "adv_0", label: "Adversarial", startSample: 1000, endSample: 24000 };
-    const cut = {
-      cutId: "adv_cut",
-      title: "Adversarial Cut",
-      purpose: "radio_documentary",
+    cutPlans.push({
+      cutId: `cut_${c}`,
+      title: `Cut ${c}`,
+      purpose,
       sampleRate: SAMPLE_RATE,
       revision: 1,
-      minDurationSec: 0.1,
+      minDurationSec: 0.05,
       maxDurationSec: 10.0,
-      clips: [clip],
-    };
-    if (kind === "unapproved_purpose") cut.purpose = `undeclared_ai_training_${i}`;
-    else if (kind === "speed_warp") clip.speed = 1.0 + (randInt(1, 50) / 100);
-    else if (kind === "pitch_shift") clip.pitchSemitones = randInt(1, 6);
-    else if (kind === "out_of_bounds_end") clip.endSample = MASTER_SAMPLES + randInt(1, 5000);
-    else if (kind === "negative_start") clip.startSample = -randInt(1, 500);
-    else if (kind === "inverted_range") { clip.startSample = 30000; clip.endSample = 10000; }
-    else if (kind === "sample_rate_mismatch") cut.sampleRate = i % 2 === 0 ? 44100 : 22050;
-
-    const res = await redactAllCuts({
-      masterWav: master,
-      masterCues: [],
-      cutPlans: [cut],
-      withdrawnIntervals: [{ startSample: 5000, endSample: 12000, purposes: ["radio_documentary"] }],
-      allowedPurposes: PURPOSES,
+      clips,
     });
-    if (!res.ok) {
-      adversarialBlocked++;
-      classCounts[kind].blocked++;
-    } else {
-      adversarialSlipped++;
-    }
   }
 
-  const elapsedMs = Math.round(performance.now() - tStart);
-  const report = {
-    benchmark: "only-these-seconds-pcm-redactor-10k-fuzz/v1",
-    generatedAt: new Date().toISOString(),
-    seed: SEED,
-    totalCases: TOTAL_CASES,
-    elapsedMs,
-    casesPerSecond: Math.round((TOTAL_CASES / elapsedMs) * 1000),
-    validMultiCut: {
-      total: VALID_CASES,
-      passed: validPassed,
-      failed: validFailed,
-      forbiddenSamplesSurvived: totalForbiddenSurvived,
-      excessAllowedSamplesCut: totalExcessCutSamples,
-      metadataChunksLeaked: totalMetadataChunksLeaked,
-      totalForbiddenSamplesExcised: totalExcisedSamples,
-      totalExportedWavBytesVerified: totalWavBytesChecked,
-      naiveBaseline: {
-        casesWithLeakage: casesWithNaiveLeak,
-        leakageRatePct: Number(((casesWithNaiveLeak / VALID_CASES) * 100).toFixed(2)),
-        totalLeakedSamples: totalNaiveLeakedSamples,
-        totalLeakedAudioSeconds: Number((totalNaiveLeakedSamples / SAMPLE_RATE).toFixed(2)),
-      },
-      failuresSample: validFailures,
+  const withdrawnIntervals = [
+    {
+      startSample: sharedHotStart,
+      endSample: sharedHotEnd,
+      purposes: PURPOSES.filter(() => rng() < 0.75),
     },
-    adversarialFailClosed: {
-      total: ADVERSARIAL_CASES,
-      blocked: adversarialBlocked,
-      slippedThrough: adversarialSlipped,
-      byAttackClass: classCounts,
-    },
-    allPassed: validFailed === 0 && adversarialSlipped === 0 && totalForbiddenSurvived === 0 && totalExcessCutSamples === 0 && totalMetadataChunksLeaked === 0,
-  };
-
-  const outFile = path.join(OUT_DIR, "fuzz-10k-results.json");
-  fs.writeFileSync(outFile, JSON.stringify(report, null, 2) + "\n", "utf8");
-  console.log(JSON.stringify(report, null, 2));
-  if (!report.allPassed) process.exit(1);
+  ];
+  if (withdrawnIntervals[0].purposes.length === 0) withdrawnIntervals[0].purposes.push(PURPOSES[0], PURPOSES[1]);
+  for (let w = 1; w < numWithdrawals; w++) {
+    const s = randInt(0, MASTER_SAMPLES - 2000);
+    const e = randInt(s + 200, Math.min(MASTER_SAMPLES, s + 12000));
+    const pList = PURPOSES.filter(() => rng() < 0.6);
+    if (pList.length === 0) pList.push(PURPOSES[w % PURPOSES.length]);
+    withdrawnIntervals.push({ startSample: s, endSample: e, purposes: pList });
+  }
+  // Ensure every trial has at least one actual excision, even if all the
+  // randomly selected purposes or clip placements missed the withdrawals.
+  const hits = cutPlans.some(plan => withdrawnIntervals.some(w =>
+    w.purposes.includes(plan.purpose) && plan.clips.some(c =>
+      c.startSample < w.endSample && c.endSample > w.startSample)));
+  if (!hits) {
+    const { purpose, clips: [clip] } = cutPlans[0];
+    const startSample = randInt(clip.startSample, clip.endSample - 1);
+    withdrawnIntervals[0] = { startSample, endSample: randInt(startSample + 1, clip.endSample), purposes: [purpose] };
+  }
+  return { cutPlans, withdrawnIntervals };
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// A source-coordinate bitmap is independent of the engine's interval and
+// splice code. Disable fades here to compare every emitted sample exactly.
+// The quotation trials use the normal production fade settings.
+async function checkPrivacy(master, { cutPlans, withdrawnIntervals }, metrics) {
+  const masterCues = withdrawnIntervals.map(({ startSample, endSample }, i) => ({
+    startSample, endSample, id: "private-" + i, text: "WITHDRAWAL-" + i,
+  }));
+  const rendered = await redactAllCuts({
+    masterWav: master, masterCues, cutPlans, withdrawnIntervals, allowedPurposes: PURPOSES, fadeSamples: 0,
+  });
+  if (!rendered.ok || rendered.cuts.length !== cutPlans.length) return false;
+  const blocked = new Uint8Array(master.sampleCount);
+  const seen = new Set();
+  let passed = true;
+  let naiveLeak = 0, excisions = 0;
+  for (const [index, plan] of cutPlans.entries()) {
+    const result = rendered.cuts[index];
+    const wav = parsePcm16MonoWav(result.wavBytes);
+    metrics.totalExportedWavBytesVerified += result.wavBytes.byteLength;
+    metrics.metadataChunksLeaked += wav.strippedMetadataChunks.length;
+    if (wav.strippedMetadataChunks.length || result.wavBytes.byteLength !== 44 + 2 * wav.sampleCount
+        || Buffer.from(result.wavBytes).includes("PRIVATE-HANDLE")) {
+      metrics.metadataLeaks++;
+      passed = false;
+    }
+    blocked.fill(0);
+    const active = withdrawnIntervals.filter(w => w.purposes.includes(plan.purpose));
+    naiveLeak += naiveFirstOccurrenceBaseline(plan.clips, active, seen).survivingForbidden;
+    for (const w of active) {
+      blocked.fill(1, w.startSample, w.endSample);
+      if (result.vttText.includes(masterCues[withdrawnIntervals.indexOf(w)].text)) {
+        metrics.captionLeaks++;
+        passed = false;
+      }
+    }
+
+    let kept = 0, excised = 0, mismatches = 0, forbidden = 0;
+    for (const clip of plan.clips) {
+      for (let s = clip.startSample; s < clip.endSample; s++) {
+        if (blocked[s]) excised++;
+        else if (wav.samples[kept++] !== master.samples[s]) mismatches++;
+      }
+    }
+    for (const segment of result.outputSegments) {
+      for (let s = segment.sourceStartSample; s < segment.sourceEndSample; s++) forbidden += blocked[s];
+    }
+    excisions += excised;
+    metrics.forbiddenSamplesSurvived += forbidden;
+    metrics.excessAllowedSamplesCut += Math.max(0, kept - wav.sampleCount);
+    metrics.sampleMismatches += mismatches;
+    if (forbidden || mismatches || wav.sampleCount !== kept || result.keptSamples !== kept
+        || result.excisedSamples !== excised || result.survivingForbiddenSamples !== 0) passed = false;
+  }
+  metrics.naiveBaseline.totalLeakedSamples += naiveLeak;
+  metrics.totalForbiddenSamplesExcised += excisions;
+  if (naiveLeak > 0) metrics.naiveBaseline.casesWithLeakage++;
+  return passed && excisions > 0;
+}
+
+const attackClasses = [
+  "unapproved_purpose",
+  "speed_warp",
+  "pitch_shift",
+  "out_of_bounds_end",
+  "negative_start",
+  "inverted_range",
+  "sample_rate_mismatch",
+];
+
+async function checkMalformed(master, i, randInt, kind) {
+  const clip = { clipId: "adv_0", label: "Adversarial", startSample: 1000, endSample: 24000 };
+  const cut = {
+    cutId: "adv_cut",
+    title: "Adversarial Cut",
+    purpose: "radio_bulletin",
+    sampleRate: SAMPLE_RATE,
+    revision: 1,
+    minDurationSec: 0.1,
+    maxDurationSec: 10.0,
+    clips: [clip],
+  };
+  if (kind === "unapproved_purpose") cut.purpose = `undeclared_ai_training_${i}`;
+  else if (kind === "speed_warp") clip.speed = 1.0 + (randInt(1, 50) / 100);
+  else if (kind === "pitch_shift") clip.pitchSemitones = randInt(1, 6);
+  else if (kind === "out_of_bounds_end") clip.endSample = MASTER_SAMPLES + randInt(1, 5000);
+  else if (kind === "negative_start") clip.startSample = -randInt(1, 500);
+  else if (kind === "inverted_range") { clip.startSample = 30000; clip.endSample = 10000; }
+  else if (kind === "sample_rate_mismatch") cut.sampleRate = i % 2 === 0 ? 44100 : 22050;
+
+  const res = await redactAllCuts({
+    masterWav: master,
+    masterCues: [],
+    cutPlans: [cut],
+    withdrawnIntervals: [{ startSample: 5000, endSample: 12000, purposes: ["radio_bulletin"] }],
+    allowedPurposes: PURPOSES,
+  });
+
+  return !res.ok && res.cuts.length === 1 && res.cuts[0].errors?.length > 0;
+}
+
+function attackTable(labels) {
+  return Object.fromEntries(labels.map(label => [label, { total: 0, blocked: 0 }]));
+}
+
+const rng = mulberry32(SEED);
+const randInt = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+const synthetic = buildSyntheticMaster(MASTER_SAMPLES);
+const statement = parsePcm16MonoWav(fs.readFileSync(new URL("../site-a/media/school-vote-statement.wav", import.meta.url)));
+assert.equal(statement.sampleCount, INTERVIEW_FIXTURE.totalSamples);
+for (const master of [synthetic, statement]) assert.ok(master.strippedMetadataChunks.includes("LIST"));
+
+const validMultiCut = {
+  total: TRIALS, passed: 0, failed: 0, forbiddenSamplesSurvived: 0, excessAllowedSamplesCut: 0,
+  sampleMismatches: 0, captionLeaks: 0, metadataLeaks: 0, metadataChunksLeaked: 0, totalForbiddenSamplesExcised: 0,
+  totalExportedWavBytesVerified: 0, naiveBaseline: { casesWithLeakage: 0, totalLeakedSamples: 0 },
+};
+const protectedQuotes = {
+  total: TRIALS, blocked: 0, slippedThrough: 0, byAttackClass: attackTable(QUOTE_ATTACKS),
+  controls: { intact: { total: 0, passed: 0 }, omitted: { total: 0, passed: 0 } },
+};
+const adversarialFailClosed = { total: MALFORMED, blocked: 0, slippedThrough: 0, byAttackClass: attackTable(attackClasses) };
+const failuresSample = [];
+let passedTrials = 0;
+const started = performance.now();
+for (let i = 0; i < TRIALS; i++) {
+  const privacy = await checkPrivacy(synthetic, generatePrivacyCase(randInt, rng), validMultiCut);
+  if (privacy) validMultiCut.passed++;
+  else validMultiCut.failed++;
+
+  const attack = QUOTE_ATTACKS[i % QUOTE_ATTACKS.length];
+  const quote = await runQuoteTrial(statement, attack, randInt, rng() < 0.5);
+  const control = protectedQuotes.controls[quote.expected];
+  control.total++;
+  if (quote.controlPassed) control.passed++;
+  const counts = protectedQuotes.byAttackClass[attack];
+  counts.total++;
+  if (quote.blocked) {
+    counts.blocked++;
+    protectedQuotes.blocked++;
+  } else protectedQuotes.slippedThrough++;
+
+  let malformedBlocked = true;
+  if (i < MALFORMED) {
+    const kind = attackClasses[i % attackClasses.length];
+    malformedBlocked = await checkMalformed(synthetic, i, randInt, kind);
+    const entry = adversarialFailClosed.byAttackClass[kind];
+    entry.total++;
+    if (malformedBlocked) {
+      entry.blocked++;
+      adversarialFailClosed.blocked++;
+    } else adversarialFailClosed.slippedThrough++;
+  }
+  if (privacy && quote.controlPassed && quote.blocked && malformedBlocked) passedTrials++;
+  else if (failuresSample.length < 5) failuresSample.push({ i, privacy, quote, malformedBlocked });
+}
+
+const baseline = validMultiCut.naiveBaseline;
+baseline.leakageRatePct = Number((100 * baseline.casesWithLeakage / TRIALS).toFixed(2));
+baseline.totalLeakedAudioSeconds = Number((baseline.totalLeakedSamples / SAMPLE_RATE).toFixed(2));
+const elapsedMs = Math.round(performance.now() - started);
+const report = {
+  benchmark: "only-these-seconds-pcm-redactor-10k-fuzz/v2",
+  generatedAt: new Date().toISOString(), seed: SEED, totalCases: TRIALS, passedTrials,
+  elapsedMs, casesPerSecond: Math.round(TRIALS * 1000 / elapsedMs),
+  method: "Each trial pairs a synthetic, unfaded, sample-by-sample privacy comparison with one attack and one valid control on the school-vote WAV using production fades. The first 2,000 also check malformed plans.",
+  validMultiCut, protectedQuotes, adversarialFailClosed, failuresSample, allPassed: passedTrials === TRIALS,
+};
+const output = new URL("./results/fuzz-10k-summary.json", import.meta.url);
+fs.mkdirSync(new URL(".", output), { recursive: true });
+fs.writeFileSync(output, JSON.stringify(report, null, 2) + "\n");
+console.log(JSON.stringify(report, null, 2));
+if (!report.allPassed) process.exitCode = 1;

@@ -168,8 +168,10 @@ async function runCheck(target, opts) {
     }
 
     const wildcardCaller = /callerOrigins\s*:\s*\[[^\]]*["']\*["']/.test(bridgeText);
-    if (wildcardCaller) {
-      add("WW-04", "warn", "Explicit bridge callerOrigins", 'bridge/bridge-actions.js uses wildcard callerOrigins ["*"]; pin exact trusted caller origins where possible.', "bridge/bridge-actions.js");
+    if (wildcardCaller && bridgeWrite) {
+      add("WW-04", "fail", "Explicit bridge callerOrigins", 'bridge/bridge-actions.js combines wildcard callerOrigins ["*"] with write/irreversible actions; pin trusted origins and move writes to top-level confirmation.', "bridge/bridge-actions.js");
+    } else if (wildcardCaller) {
+      add("WW-04", "pass", "Explicit bridge callerOrigins", 'Public read-only bridge declares callerOrigins ["*"] for stateless public queries (zero writes exposed).', "bridge/bridge-actions.js");
     } else {
       add("WW-04", "pass", "Explicit bridge callerOrigins", "bridge/bridge-actions.js scopes callerOrigins explicitly.", "bridge/bridge-actions.js");
     }

@@ -25,4 +25,12 @@ export const SITE_CONFIG = Object.freeze({
   syndicatePageUrl: "https://northquay-podcast.firebaseapp.com/",
   syndicateHandoffUrl: "https://northquay-podcast.firebaseapp.com/handoff.html",
   syndicateToolName: "northquay_syndicate",
+  cutlineLabel: "Cutline Studio",
+  cutlineOrigin: "https://creator-studio-pi-three.vercel.app",
+  cutlineBaseUrl: "https://creator-studio-pi-three.vercel.app",
+  cutlineBridgeUrl: "https://creator-studio-pi-three.vercel.app/bridge/action-bridge.html",
+  cutlineNetworkUrl: "https://creator-studio-pi-three.vercel.app/cutline_studio",
+  agentCustomsLabel: "Agent Customs",
+  agentCustomsOrigin: "https://montbaga.github.io",
+  agentCustomsNetworkUrl: "https://montbaga.github.io/agent-customs/agent_customs",
 });

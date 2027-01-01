@@ -5,19 +5,19 @@
       "name": "northquay_syndicate",
       "front_man": "syndicate_editor",
       "hocon": "./northquay_syndicate.network.json",
-      "description": "Inspect Northquay Podcast Syndicate's 48 kHz cut plans, live revision, length limits, exclusivity rule, accepted repairs and editor clearances.",
+      "description": "Inspect Northquay Podcast’s 8-second school vote chapter, Revision 3 social headline, quotation integrity and signed refusal of stale approvals.",
       "tags": [
         "agentified-website",
-        "oral-history",
+        "protected-quotations",
         "podcast-syndication",
         "mvp-0.3"
       ],
       "sample_queries": [
-        "Which sentences from the Mill Street 1998 interview does Northquay use, and what are their exact sample ranges?",
-        "If the narrator withdraws Sentence 3, which repair does Northquay accept for the podcast chapter?",
-        "Why can't Northquay use Sentence 1 as an opening hook?",
+        "Which samples does the school vote chapter use?",
+        "Does the current revision keep the first sentence whole?",
         "Publish Revision 3 and show me what it adds.",
-        "Record a clearance for northquay-voices-ep12-mill-street at the live revision."
+        "What happens to an old approval after the live revision changes?",
+        "Record a clearance for northquay-school-vote at the live revision."
       ]
     }
   ],

@@ -1,17 +1,35 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# OAW Write Witness
+# oaw-write-witness
 
-1. Copy this directory, import `createWitness` and `oaw-write-witness-drawer.js`, then attach `<oaw-write-witness>` to the witness after `await witness.resume()`.
-2. Supply a one-shot write, a read-only lookup and a trusted owner key or verifier. Call `propose` and `reviewAndSend` with human confirmation. For `unknown`, call only `reconcile`.
+1. **Save something.** Your page asks another site to save a booking, a clip or an order.
+2. **Lose the reply.** The other site saves it, but the answer never reaches you.
+3. **Reload the page.** The request is still there, marked `unknown`. Sending is locked, so you can't save twice by accident.
+4. **Check what happened.** A read-only lookup asks the other site what it saved.
+5. **Verify one saved record.** Its signed receipt matches your request, and the lock opens.
 
-## Minimal adopter
+Write Witness does steps 3 to 5. It runs in the browser and in Node.js 22+, with no runtime dependencies. [Try it in the Crash Recovery Lab](https://only-these-seconds.web.app/witness-lab/).
 
-The [room reservation](examples/clean-adopter/room-reservation.mjs) is an executable adapter. For a same-origin browser demo, put `<oaw-write-witness open></oaw-write-witness>` in the page and serve this code as an ES module over HTTPS or localhost. Keep the adjacent stylesheet, storage module and examples in place.
+## Install
+
+```sh
+npm install oaw-write-witness
+```
+
+| Import | What it gives you |
+|---|---|
+| `oaw-write-witness` | `createWitness`, proof checks and the fault deck |
+| `oaw-write-witness/owner` | `createOwnerLedger`, for the site that saves the record |
+| `oaw-write-witness/drawer` | The `<oaw-write-witness>` web component |
+| `oaw-write-witness/storage` | The IndexedDB and memory storage layer |
+
+## Use it
+
+You supply a write that is sent once, a read-only lookup, and the owner's public key. This example keeps both sides on one origin so you can run it locally.
 
 ```js
-import { createWitness } from './oaw-write-witness.mjs'
-import { createOwnerLedger } from './owner-adapter.mjs'
-import './oaw-write-witness-drawer.js'
+import { createWitness } from 'oaw-write-witness'
+import { createOwnerLedger } from 'oaw-write-witness/owner'
+import 'oaw-write-witness/drawer'
 
 const owner = createOwnerLedger('rooms')
 const { publicKeyJwk } = await owner.getStats()
@@ -37,6 +55,34 @@ export async function book() {
 }
 ```
 
+If the result's `state` is `unknown`, the reply was lost. Call `await witness.reconcile(intentId)` to look up what was saved. Never send the request again.
+
+## Show receipts with `<oaw-write-witness>`
+
+```html
+<oaw-write-witness open></oaw-write-witness>
+```
+
+Import `oaw-write-witness/drawer`, call `await witness.resume()`, then `element.attach(witness)`. Leave out `open` to start collapsed. The component loads `oaw-write-witness.css` from the same folder as its script. If your bundler moves the script, copy that stylesheet next to it. You can also skip the bundler and serve the package folder as it is.
+
+## Check a site from the command line
+
+```sh
+npx oaw-write-witness check https://example.com/
+npx oaw-write-witness check ./site --strict
+npx oaw-write-witness deck
+```
+
+`check` reads a site's published agent manifest and network files and reports eight write-safety checks. It sends only read requests. Add `--json` or `--sarif` for machine output, or `--strict` to fail on warnings. `deck` runs the crash and tampering tests on your machine. Both exit with `0` on a pass and `1` on a failure. In GitHub Actions, use the bundled [`action.yml`](action.yml).
+
+## What it can't do
+
+- It can't make another site's save atomic. That site must store the record and receipt together, as `createOwnerLedger` does.
+- It can't tell you what happened if the lookup has no answer. The request stays locked.
+- It can't survive cleared browser data. History, locks and keys live in this browser.
+- It can't protect a compromised site or prove that a person read the review screen.
+- `check` reads published files. Passing it doesn't certify a whole site or network.
+
 ## Adapter contract
 
 - `policy.prepare(spec)` may return a normalized proposal. Both `write` and `irreversible` require literal `true` from `confirmFn`. The snapshot is immutable. Show the action, destination and complete arguments in a review UI. A decline cancels before dispatch. Expiry uses Unix milliseconds or an ISO timestamp.
@@ -58,9 +104,9 @@ Each chain uses the intent ID, one-based indices and a 64-zero genesis. `domainH
 
 `boundedPublicFetch` returns a buffered `Response`. Supply exact `allowedUrls` for peer calls, also required for loopback HTTP. Defaults are 8 seconds and 1 MiB. Check `response.ok` before parsing.
 
-## Verification
+## Run the checks
 
-From the repository root on Node.js 22+ run
+From the repository root on Node.js 22+:
 
 ```sh
 node --test "packages/oaw-write-witness/tests/*.test.mjs"

@@ -2,8 +2,8 @@
   "payload": {
     "schema": "agentguard-attestation/v1",
     "issuer": "OnlyTheseSeconds-SelfAttestation",
-    "issuedAt": "2027-01-01T11:12:27.570Z",
-    "expiresAt": "2027-04-01T11:12:27.570Z",
+    "issuedAt": "2027-01-01T13:53:53.119Z",
+    "expiresAt": "2027-04-01T13:53:53.119Z",
     "subject": {
       "url": "https://yusufnik.github.io/only-these-seconds/",
       "brand": "Harborlight Community Radio Studio",
@@ -11,20 +11,20 @@
       "directScore": 100,
       "effectiveScore": 100,
       "grade": "A+",
-      "manifestSha256": "79e35eced0cff58c09ecd4d043de3f3a52dbcead763ebe0c7755241da3a8b53c",
+      "manifestSha256": "9208d3e211243e8614ed3d858091d440946adb2795dd4f8ee9c14ce1ef018b4a",
       "owaspSummary": {}
     }
   },
-  "signature": "TdQ8dWhQWdn9t4MHWD5Ra9Q7AUkkrgyNVntTkU5HX6LS-KT9J1pgXCZKpe-Gb8zHni2whpN0L741oYQkEzBlgQ",
+  "signature": "yfXVcLfTc8b_Dno8q2jqWzOllSQ1Tn5p9-mcqXPXuSULCbj6Pcy-lZCvFN9dLPJjngYoS_E-VYLuKbMGZvYYFw",
   "publicKeyJwk": {
     "key_ops": [
       "verify"
     ],
     "ext": true,
     "kty": "EC",
-    "x": "K5g-hluzRvTG5IbSZDu_rU-Yy2yN6YTOqBtkZkx-9aE",
-    "y": "3etf3mESpdghCdheWtIIMZNbvfg78OVhdGtuvV6tDO8",
+    "x": "CRcGcET92lN338yhnZ0EnnqwWFmVEP_Q12f_GxUzNZk",
+    "y": "ANjlWUp6Q1WW_8e2l9f_JZD-FTv5PRtBTiMOXVtGyro",
     "crv": "P-256"
   },
-  "keyId": "58bd917490cfd8b2"
+  "keyId": "f64ff7b062f84505"
 }

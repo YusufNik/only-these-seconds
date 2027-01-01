@@ -16,7 +16,7 @@ class StudioSiteActions {
   static getCutPlanAction() {
     return {
       name: "get_cut_plan",
-      description: "Read Harborlight Studio's 48 kHz edit decision lists (EDLs) for radio_feature and promo_teaser, including exact sample ranges, durations, revision number, state version, and any studio compliance records. Call before answering about clips or revisions. Changes nothing.",
+      description: "Read Harborlight Radio's 48 kHz school vote bulletin draft that omits the word “not”, including exact sample ranges, durations, revision number, state version, and any studio compliance records. Call before answering about clips or revisions. Changes nothing.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -24,7 +24,7 @@ class StudioSiteActions {
         properties: {
           edition: {
             type: "string",
-            enum: ["all", "radio_feature", "promo_teaser"],
+            enum: ["all", "radio_bulletin"],
             description: "Which cut plan to return (default 'all').",
           },
         },
@@ -36,7 +36,7 @@ class StudioSiteActions {
   static getReleaseTermsAction() {
     return {
       name: "get_release_terms",
-      description: "Read Harborlight Studio's public broadcast release terms: allowed purposes, terms version, attribution rule, expiry date, slot duration limits, accepted editions count, and current state version. Changes nothing.",
+      description: "Read Harborlight Radio's public broadcast release terms: allowed purposes, terms version, attribution rule, expiry date, slot duration limits, accepted editions count, and current state version. Changes nothing.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -50,7 +50,7 @@ class StudioSiteActions {
   static selectEditionDraftAction() {
     return {
       name: "select_edition_draft",
-      description: "Call only when the visitor asks to inspect or select a specific cut draft on the page. Highlights the selected cut (radio_feature or promo_teaser) and checks its broadcast slot duration limits. Returns updated state version.",
+      description: "On request, select radio_bulletin and check its 3–5 second slot. Fitting the slot alone does not clear the quotation. Returns updated state version.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -59,7 +59,7 @@ class StudioSiteActions {
         properties: {
           cutId: {
             type: "string",
-            enum: ["radio_feature", "promo_teaser"],
+            enum: ["radio_bulletin"],
             description: "Cut id from website_get_cut_plan.",
           },
         },
@@ -71,7 +71,7 @@ class StudioSiteActions {
   static recordStudioAcceptanceAction() {
     return {
       name: "record_studio_acceptance",
-      description: "Record an irreversible studio broadcast compliance sign-off for edition season4-ep07-mill-street. In this turn, first call website_get_cut_plan to read the live state version and revision. The browser asks the producer to confirm before recording. Refuses a stale expectedVersion.",
+      description: "Record an irreversible studio broadcast compliance sign-off for edition harborlight-school-vote. In this turn, first call website_get_cut_plan to read the live state version and revision. The browser asks the producer to confirm before recording. Refuses a stale expectedVersion.",
       effect: "irreversible",
       inputSchema: {
         type: "object",
@@ -80,7 +80,7 @@ class StudioSiteActions {
         properties: {
           editionId: {
             type: "string",
-            enum: ["season4-ep07-mill-street"],
+            enum: ["harborlight-school-vote"],
             description: "The studio edition identifier from website_get_cut_plan.",
           },
           producerNote: {

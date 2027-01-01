@@ -1,22 +1,28 @@
 {
   "name": "oaw-write-witness",
   "version": "1.0.0",
-  "description": "Reload-safe cross-origin write locks, atomic ECDSA P-256 receipts, unknown-outcome reconciliation, and write-safety CLI/CI auditor for Open Agentic Web (MVP Profile 0.3) sites.",
+  "description": "Lost the reply to a save? Check what happened before you send it again. Reload-safe write locks, signed receipts and a write-safety CLI for Open Agentic Web sites.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "Yusuf Nizan",
   "repository": {
     "type": "git",
-    "url": "https://github.com/YusufNik/only-these-seconds.git",
+    "url": "git+https://github.com/YusufNik/only-these-seconds.git",
     "directory": "packages/oaw-write-witness"
   },
-  "homepage": "https://only-these-seconds.web.app/",
+  "homepage": "https://github.com/YusufNik/only-these-seconds/tree/main/packages/oaw-write-witness#readme",
+  "bugs": {
+    "url": "https://github.com/YusufNik/only-these-seconds/issues"
+  },
   "keywords": [
     "open-agentic-web",
     "neuro-san",
     "idempotency",
     "write-locks",
     "reconciliation",
+    "crash-recovery",
+    "receipts",
+    "web-component",
     "web-crypto",
     "indexeddb",
     "sarif"
@@ -26,10 +32,15 @@
     ".": "./oaw-write-witness.mjs",
     "./owner": "./owner-adapter.mjs",
     "./storage": "./storage.mjs",
-    "./drawer": "./oaw-write-witness-drawer.js"
+    "./drawer": "./oaw-write-witness-drawer.js",
+    "./oaw-write-witness.css": "./oaw-write-witness.css",
+    "./package.json": "./package.json"
   },
+  "sideEffects": [
+    "./oaw-write-witness-drawer.js"
+  ],
   "bin": {
-    "oaw-write-witness": "./bin/oaw-write-witness.mjs"
+    "oaw-write-witness": "bin/oaw-write-witness.mjs"
   },
   "files": [
     "oaw-write-witness.mjs",

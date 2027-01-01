@@ -102,8 +102,18 @@ export function encodePcm16MonoWav(samples, sampleRate = SAMPLE_RATE) {
   if (!(samples instanceof Int16Array)) {
     throw new TypeError("encodePcm16MonoWav expects an Int16Array.");
   }
-  const dataBytes = samples.length * 2;
-  const out = new Uint8Array(44 + dataBytes);
+  const out = new Uint8Array(44 + samples.length * 2);
+  out.set(pcmHeader(samples.length, sampleRate));
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < samples.length; i += 1) {
+    view.setInt16(44 + i * 2, samples[i], true);
+  }
+  return out;
+}
+
+function pcmHeader(sampleCount, sampleRate) {
+  const dataBytes = sampleCount * 2;
+  const out = new Uint8Array(44);
   const view = new DataView(out.buffer);
   const writeAscii = (offset, str) => {
     for (let i = 0; i < str.length; i += 1) out[offset + i] = str.charCodeAt(i);
@@ -123,9 +133,6 @@ export function encodePcm16MonoWav(samples, sampleRate = SAMPLE_RATE) {
   writeAscii(36, "data");
   view.setUint32(40, dataBytes, true);
 
-  for (let i = 0; i < samples.length; i += 1) {
-    view.setInt16(44 + i * 2, samples[i], true);
-  }
   return out;
 }
 
@@ -188,6 +195,20 @@ export function subtractForbiddenIntervals(clipStart, clipEnd, mergedForbidden) 
   return { keptSpans, excisedSpans };
 }
 
+function unsupportedTransform(edit) {
+  if (edit.speed !== undefined && edit.speed !== 1) return "unsupported speed";
+  if ((edit.pitchSemitones !== undefined && edit.pitchSemitones !== 0) ||
+      (edit.pitchShift !== undefined && edit.pitchShift !== 0) ||
+      (edit.pitch !== undefined && edit.pitch !== 0 && edit.pitch !== 1)) {
+    return "unverified pitch shift";
+  }
+  if (edit.dsp !== undefined || edit.transform !== undefined ||
+      (edit.effects !== undefined && (!Array.isArray(edit.effects) || edit.effects.length))) {
+    return "unverified DSP effects";
+  }
+  return null;
+}
+
 /**
  * Validate a producer's cut plan strictly before redacting.
  * Rejects unrecognised effects, non-1x speed changes, unknown purposes, bad sample rate,
@@ -213,6 +234,8 @@ export function validateCutPlan(cutPlan, {
   if (cutPlan.sampleRate !== sourceSampleRate) {
     errors.push(`Sample rate mismatch: cut expects ${cutPlan.sampleRate} Hz, master is ${sourceSampleRate} Hz.`);
   }
+  const planTransform = unsupportedTransform(cutPlan);
+  if (planTransform) errors.push(`Cut plan declares ${planTransform}.`);
   if (!Array.isArray(cutPlan.clips) || cutPlan.clips.length === 0) {
     errors.push("Cut plan must list at least one clip placement.");
   } else {
@@ -222,7 +245,7 @@ export function validateCutPlan(cutPlan, {
         errors.push(`Clip #${i + 1} is malformed.`);
         continue;
       }
-      if (!Number.isInteger(clip.startSample) || !Number.isInteger(clip.endSample)) {
+      if (!Number.isSafeInteger(clip.startSample) || !Number.isSafeInteger(clip.endSample)) {
         errors.push(`Clip "${clip.clipId || i}" has non-integer sample bounds.`);
         continue;
       }
@@ -232,23 +255,95 @@ export function validateCutPlan(cutPlan, {
       if (Number.isInteger(sourceSampleCount) && clip.endSample > sourceSampleCount) {
         errors.push(`Clip "${clip.clipId || i}" exceeds source length (${clip.endSample} > ${sourceSampleCount}).`);
       }
-      if (clip.speed !== undefined && clip.speed !== 1) {
-        errors.push(`Clip "${clip.clipId || i}" uses unsupported speed factor ${clip.speed}; only 1.0x is permitted.`);
+      if (clip.sampleRate !== undefined && clip.sampleRate !== sourceSampleRate) {
+        errors.push(`Clip "${clip.clipId || i}" does not match the source sample rate.`);
       }
-      if ((clip.pitchSemitones !== undefined && clip.pitchSemitones !== 0) ||
-          (clip.pitchShift !== undefined && clip.pitchShift !== 0) ||
-          (clip.pitch !== undefined && clip.pitch !== 0 && clip.pitch !== 1)) {
-        errors.push(`Clip "${clip.clipId || i}" declares an unverified pitch shift; refused fail-closed.`);
-      }
-      if (clip.dsp !== undefined || clip.transform !== undefined) {
-        errors.push(`Clip "${clip.clipId || i}" declares an unverified DSP transform; refused fail-closed.`);
-      }
-      if (Array.isArray(clip.effects) && clip.effects.length > 0) {
-        errors.push(`Clip "${clip.clipId || i}" declares unverified DSP effects (${clip.effects.join(", ")}); refused fail-closed.`);
-      }
+      const transform = unsupportedTransform(clip);
+      if (transform) errors.push(`Clip "${clip.clipId || i}" declares ${transform}.`);
     }
   }
   return { ok: errors.length === 0, errors };
+}
+
+const boundsOnly = ({ startSample, endSample }) => ({ startSample, endSample });
+const validRange = (span) => Number.isSafeInteger(span?.startSample) && span.startSample >= 0
+  && Number.isSafeInteger(span.endSample) && span.endSample > span.startSample;
+const overlaps = (a, b) => a.startSample < b.endSample && b.startSample < a.endSample;
+const broken = (reason, intervals = []) => ({
+  ok: false, verdict: "split", brokenIntervals: intervals.map(boundsOnly), reason,
+});
+
+// Preserve playback order and multiplicity. Sorting or unioning EDL placements
+// would turn reversed halves and repeated excerpts into false positives.
+function playbackRuns(clips) {
+  const runs = [];
+  let offset = 0;
+  for (const { startSample, endSample, clipId, outputStartSample = offset } of clips) {
+    const previous = runs.at(-1);
+    if (previous?.endSample === startSample && outputStartSample === offset) previous.endSample = endSample;
+    else runs.push({ startSample, endSample, clipId, outputStartSample });
+    offset = outputStartSample + (endSample - startSample);
+  }
+  return runs;
+}
+
+/** Public, timing-only check. The result contains no caller-supplied text or IDs. */
+export function checkQuotePlan(input = {}) {
+  const { protectedIntervals, proposedClips, sampleRate } = input ?? {};
+  if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0 ||
+      !Array.isArray(protectedIntervals) || !Array.isArray(proposedClips)) {
+    return broken("Provide a positive integer sample rate and two lists of sample intervals.");
+  }
+  for (const quote of protectedIntervals) {
+    if (!validRange(quote) || (quote.sampleRate !== undefined && quote.sampleRate !== sampleRate)) {
+      return broken("Invalid protected sample interval.");
+    }
+  }
+  let samples = 0;
+  for (const clip of proposedClips) {
+    if (!validRange(clip) || (clip.sampleRate !== undefined && clip.sampleRate !== sampleRate)
+        || unsupportedTransform(clip)) {
+      return broken("Use valid sample intervals at the source rate without effects.", protectedIntervals);
+    }
+    if (clip.outputStartSample !== undefined && clip.outputStartSample !== samples) {
+      return broken("Proposed output positions must be consecutive.", protectedIntervals);
+    }
+    samples += clip.endSample - clip.startSample;
+    if (clip.outputEndSample !== undefined && clip.outputEndSample !== samples) {
+      return broken("Output and source lengths must match.", protectedIntervals);
+    }
+    if (!Number.isSafeInteger(samples)) return broken("Output exceeds exact sample indexing.");
+  }
+  const runs = playbackRuns(proposedClips);
+  const failures = [];
+  let anyUsed = false;
+  for (const quote of protectedIntervals) {
+    let used = false;
+    for (const run of runs) {
+      if (!overlaps(run, quote)) continue;
+      if (used || run.startSample > quote.startSample || run.endSample < quote.endSample) {
+        failures.push(quote);
+        break;
+      }
+      used = true;
+      anyUsed = true;
+    }
+  }
+  if (failures.length) return broken("Use each protected quotation once in full, or leave it out.", failures);
+  const omitted = protectedIntervals.length > 0 && !anyUsed;
+  return {
+    ok: true, verdict: omitted ? "omitted" : "intact", brokenIntervals: [],
+    reason: omitted ? "All protected quotations are absent." : "Every quotation used is contiguous and complete.",
+  };
+}
+
+function sourcePlacement(segment) {
+  return {
+    startSample: segment.sourceStartSample,
+    endSample: segment.sourceEndSample,
+    clipId: segment.clipId,
+    outputStartSample: segment.outputStartSample,
+  };
 }
 
 /**
@@ -278,10 +373,12 @@ export function buildRemappedVtt(masterCues, outputSegments, mergedForbidden, sa
   const droppedForbiddenCues = [];
   const droppedBoundaryCues = [];
 
-  for (const seg of outputSegments) {
+  // Adjacent source slices can carry a single caption across their shared edge.
+  // Never attach a whole sentence's text to a partial excerpt of its audio.
+  for (const seg of playbackRuns(outputSegments.map(sourcePlacement))) {
     for (const cue of masterCues || []) {
-      const ovStart = Math.max(seg.sourceStartSample, cue.startSample);
-      const ovEnd = Math.min(seg.sourceEndSample, cue.endSample);
+      const ovStart = Math.max(seg.startSample, cue.startSample);
+      const ovEnd = Math.min(seg.endSample, cue.endSample);
       if (ovEnd <= ovStart) continue;
 
       // Check whether this cue overlaps ANY forbidden interval at all.
@@ -298,7 +395,7 @@ export function buildRemappedVtt(masterCues, outputSegments, mergedForbidden, sa
         }
         continue;
       }
-      if (hitsForbidden) {
+      if (hitsForbidden || ovStart !== cue.startSample || ovEnd !== cue.endSample) {
         if (!droppedBoundaryCues.some((c) => c.id === cue.id)) {
           droppedBoundaryCues.push({
             id: cue.id,
@@ -308,11 +405,13 @@ export function buildRemappedVtt(masterCues, outputSegments, mergedForbidden, sa
         continue;
       }
 
-      const outStartSample = seg.outputStartSample + (ovStart - seg.sourceStartSample);
-      const outEndSample = seg.outputStartSample + (ovEnd - seg.sourceStartSample);
+      const outStartSample = seg.outputStartSample + (ovStart - seg.startSample);
+      const outEndSample = seg.outputStartSample + (ovEnd - seg.startSample);
+      // Attribute an across-clip caption to the placement where it begins.
+      const origin = outputSegments.find(s => s.outputStartSample <= outStartSample && outStartSample < s.outputEndSample);
       mappedCues.push({
         cueId: cue.id,
-        clipId: seg.clipId,
+        clipId: origin?.clipId ?? seg.clipId,
         sourceStartSample: ovStart,
         sourceEndSample: ovEnd,
         outputStartSample: outStartSample,
@@ -392,6 +491,7 @@ export async function redactCutPlan({
   masterCues = [],
   cutPlan,
   withdrawnIntervals = [],
+  protectedQuotes = masterCues.filter(cue => cue.defaultProtected),
   allowedPurposes,
   fadeSamples = DEFAULT_FADE_SAMPLES,
 }) {
@@ -411,7 +511,7 @@ export async function redactCutPlan({
   // Filter withdrawals applicable to this cut's purpose (or global "*" withdrawals).
   const applicableWithdrawals = (withdrawnIntervals || []).filter((w) => {
     if (!w.purposes || w.purposes.length === 0) return true;
-    return w.purposes.includes(cutPlan.purpose) || w.purposes.includes("all");
+    return w.purposes.includes(cutPlan.purpose) || w.purposes.includes("all") || w.purposes.includes("*");
   });
   const mergedForbidden = normalizeIntervals(applicableWithdrawals, masterWav.sampleCount);
 
@@ -463,9 +563,19 @@ export async function redactCutPlan({
   const outSamples = new Int16Array(keptSamples);
   for (let i = 0; i < outputSegments.length; i += 1) {
     const seg = outputSegments[i];
-    const slice = masterWav.samples.slice(seg.sourceStartSample, seg.sourceEndSample);
-    applyMicroFade(slice, seg.fadeIn, seg.fadeOut || i < outputSegments.length - 1, fadeSamples);
-    outSamples.set(slice, seg.outputStartSample);
+    // A smooth splice is optional. Exact source PCM within a protected span
+    // is mandatory, including when the first/last sample sits on the join.
+    const { sourceStartSample: start, sourceEndSample: end } = seg;
+    const edge = Math.min(fadeSamples, Math.floor(seg.lengthSamples / 4));
+    const fadeAllowed = (startSample, endSample) =>
+      edge > 1 && !protectedQuotes.some(quote => overlaps(quote, { startSample, endSample }));
+    seg.fadeIn = seg.fadeIn && start !== outputSegments[i - 1]?.sourceEndSample &&
+      fadeAllowed(start, start + edge);
+    seg.fadeOut = (seg.fadeOut || i < outputSegments.length - 1) &&
+      end !== outputSegments[i + 1]?.sourceStartSample && fadeAllowed(end - edge, end);
+    const slice = outSamples.subarray(seg.outputStartSample, seg.outputEndSample);
+    slice.set(masterWav.samples.subarray(start, end));
+    applyMicroFade(slice, seg.fadeIn, seg.fadeOut, fadeSamples);
   }
 
   // Independent invariant check: verify zero output segment overlaps any forbidden interval.
@@ -485,16 +595,13 @@ export async function redactCutPlan({
   const vtt = buildRemappedVtt(masterCues, outputSegments, mergedForbidden, masterWav.sampleRate);
   const vttSha256 = await sha256BytesHex(vtt.vttText);
 
-  const originalDurationSec = Number((originalSamples / masterWav.sampleRate).toFixed(3));
-  const outputDurationSec = Number((keptSamples / masterWav.sampleRate).toFixed(3));
+  // Formatting is a display concern. Never round an extra sample into a slot.
+  const originalDurationSec = originalSamples / masterWav.sampleRate;
+  const outputDurationSec = keptSamples / masterWav.sampleRate;
   const minDur = typeof cutPlan.minDurationSec === "number" ? cutPlan.minDurationSec : 0;
   const maxDur = typeof cutPlan.maxDurationSec === "number" ? cutPlan.maxDurationSec : Infinity;
-  const durationShortfallSec = outputDurationSec < minDur
-    ? Number((minDur - outputDurationSec).toFixed(3))
-    : 0;
-  const durationOverflowSec = outputDurationSec > maxDur
-    ? Number((outputDurationSec - maxDur).toFixed(3))
-    : 0;
+  const durationShortfallSec = Math.max(0, minDur - outputDurationSec);
+  const durationOverflowSec = Math.max(0, outputDurationSec - maxDur);
 
   return {
     ok: true,
@@ -503,6 +610,7 @@ export async function redactCutPlan({
     purpose: cutPlan.purpose,
     cutRevision: cutPlan.revision || 1,
     sampleRate: masterWav.sampleRate,
+    fadeSamples,
     originalSamples,
     keptSamples,
     excisedSamples,
@@ -510,6 +618,7 @@ export async function redactCutPlan({
     originalDurationSec,
     outputDurationSec,
     minDurationSec: minDur,
+    maxDurationSec: maxDur,
     durationShortfallSec,
     durationOverflowSec,
     durationConstraintMet: durationShortfallSec === 0 && durationOverflowSec === 0,
@@ -527,6 +636,91 @@ export async function redactCutPlan({
 }
 
 /**
+ * Verify the actual export, independently of its reported hashes or duration.
+ * A source map alone cannot detect substituted PCM, an unaccounted tail or a
+ * caption changed after rendering. A substring search alone cannot distinguish
+ * repeated words or silence at different source coordinates.
+ */
+export function verifyProtectedQuotes(input = {}) {
+  const { masterWav, masterCues = [], protectedQuotes, redactionResult: result } = input ?? {};
+  if (!(masterWav?.samples instanceof Int16Array) || masterWav.sampleCount !== masterWav.samples.length ||
+      !Array.isArray(masterCues) || !Array.isArray(protectedQuotes) || result?.ok !== true ||
+      result.sampleRate !== masterWav.sampleRate || !Array.isArray(result.outputSegments) ||
+      !Array.isArray(result.mappedCues) || !(result.wavBytes instanceof Uint8Array) ||
+      !Number.isSafeInteger(result.fadeSamples) || result.fadeSamples < 0 ||
+      result.survivingForbiddenSamples !== 0 || unsupportedTransform(result)) {
+    return broken("Missing or invalid source, audio or caption evidence.");
+  }
+  const { sampleCount, sampleRate, samples } = masterWav;
+  const { outputSegments, keptSamples, wavBytes, mappedCues, fadeSamples } = result;
+  for (const cue of masterCues) {
+    if (!validRange(cue) || cue.endSample > sampleCount || typeof cue.text !== "string") {
+      return broken("Invalid source caption.");
+    }
+  }
+  for (const quote of protectedQuotes) {
+    if (!validRange(quote) || quote.endSample > sampleCount) return broken("Invalid protected interval.");
+    // Local waveform selections need no transcript. A supplied caption,
+    // however, must be anchored to exactly those samples in the source.
+    if (quote.text !== undefined && !masterCues.some(cue =>
+      cue.startSample === quote.startSample && cue.endSample === quote.endSample && cue.text === quote.text)) {
+      return broken("The protected text does not match the source caption.", [quote]);
+    }
+  }
+
+  let next = 0;
+  const clips = [];
+  for (const seg of outputSegments) {
+    if (!Number.isSafeInteger(seg?.sourceStartSample) || !Number.isSafeInteger(seg.sourceEndSample)) {
+      return broken("Expected integer source coordinates.", protectedQuotes);
+    }
+    const length = seg.sourceEndSample - seg.sourceStartSample;
+    if (seg.sourceEndSample > sampleCount ||
+        seg.outputStartSample !== next || seg.outputEndSample !== next + length ||
+        seg.lengthSamples !== length || unsupportedTransform(seg)) {
+      return broken("The output timeline has gaps, overlaps or invalid source coordinates.", protectedQuotes);
+    }
+    next += length;
+    clips.push(sourcePlacement(seg));
+  }
+  const plan = checkQuotePlan({ protectedIntervals: protectedQuotes, proposedClips: clips, sampleRate });
+  if (!plan.ok) return plan;
+  if (next !== keptSamples || wavBytes.length !== 44 + 2 * next ||
+      pcmHeader(next, sampleRate).some((byte, i) => byte !== wavBytes[i])) {
+    return broken("The WAV does not match the clean, sample-accurate timeline.", protectedQuotes);
+  }
+
+  // Check *all* delivered samples. In particular an omitted quote cannot
+  // hide behind a relabelled non-quote segment. Replay only declared edge
+  // fades, and always compare protected samples against the untouched master.
+  const pcm = new DataView(wavBytes.buffer, wavBytes.byteOffset + 44, 2 * next);
+  for (const seg of outputSegments) {
+    const source = samples.subarray(seg.sourceStartSample, seg.sourceEndSample);
+    const expected = seg.fadeIn || seg.fadeOut
+      ? applyMicroFade(source.slice(), seg.fadeIn, seg.fadeOut, fadeSamples)
+      : source;
+    for (let i = 0; i < source.length; i += 1) {
+      const sample = pcm.getInt16(2 * (seg.outputStartSample + i), true);
+      const index = seg.sourceStartSample + i;
+      if (sample !== expected[i] || (sample !== source[i] && protectedQuotes.some(
+        quote => quote.startSample <= index && index < quote.endSample,
+      ))) {
+        return broken("The waveform differs from the source samples.", protectedQuotes);
+      }
+    }
+  }
+
+  // Re-derive every cue from the verified spans. Comparing both formats
+  // catches even a one-sample drift that rounds to the same WebVTT millisecond.
+  const captions = buildRemappedVtt(masterCues, outputSegments, [], sampleRate);
+  if (captions.vttText !== result.vttText || captions.mappedCues.length !== mappedCues.length ||
+      captions.mappedCues.some((cue, i) => Object.keys(cue).some(key => cue[key] !== mappedCues[i]?.[key]))) {
+    return broken("Caption text or sample alignment changed.", protectedQuotes);
+  }
+  return plan;
+}
+
+/**
  * Redact ALL producer cuts at once and compute aggregate cross-cut proof metrics.
  */
 export async function redactAllCuts({
@@ -534,6 +728,8 @@ export async function redactAllCuts({
   masterCues,
   cutPlans,
   withdrawnIntervals,
+  protectedQuotes,
+  fadeSamples,
   allowedPurposes,
 }) {
   const results = [];
@@ -548,6 +744,8 @@ export async function redactAllCuts({
       masterCues,
       cutPlan: plan,
       withdrawnIntervals,
+      protectedQuotes,
+      fadeSamples,
       allowedPurposes,
     });
     results.push(res);

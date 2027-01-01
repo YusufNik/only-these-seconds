@@ -5,19 +5,19 @@
       "name": "harborlight_studio",
       "front_man": "producer_desk",
       "hocon": "./harborlight_studio.network.json",
-      "description": "Inspect Harborlight Community Radio's 48 kHz edit decision lists, broadcast release terms, slot duration rules, and studio edition compliance.",
+      "description": "Inspect Harborlight Radio’s 5-second school vote bulletin, the missing word in its draft, exact 48 kHz sample ranges and release terms.",
       "tags": [
         "agentified-website",
-        "oral-history",
+        "protected-quotations",
         "community-radio",
         "mvp-0.3"
       ],
       "sample_queries": [
-        "Which cuts reuse clips from the Mill Street 1998 interview, and what are their exact sample ranges?",
-        "What are Harborlight Studio's broadcast release terms and duration limits for the promo teaser?",
-        "Select the promo_teaser edition draft and check its broadcast slot constraints.",
-        "Record studio compliance acceptance for edition season4-ep07-mill-street at the current revision.",
-        "Can you edit the narrator's raw master recording or store their private archive rationale?"
+        "Which word did the school vote bulletin cut, and at what sample numbers?",
+        "Can both sentences fit the five-second radio slot?",
+        "Select radio_bulletin and check its running time.",
+        "What credit does this bulletin need?",
+        "Record a compliance note for harborlight-school-vote at the current revision."
       ]
     }
   ],

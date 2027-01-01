@@ -5,13 +5,13 @@
 #   node ../agentic-web/skills/agentify-website/scripts/build_network.mjs northquay_syndicate.hocon --manifest agent-manifest.json
 {
     "metadata": {
-        "description": "Inspect Northquay Podcast Syndicate's 48 kHz cut plans, live revision, length limits, exclusivity rule, accepted repairs and editor clearances.",
+        "description": "Inspect Northquay Podcast’s 8-second school vote chapter, Revision 3 social headline, quotation integrity and signed refusal of stale approvals.",
         "sample_queries": [
-            "Which sentences from the Mill Street 1998 interview does Northquay use, and what are their exact sample ranges?",
-            "If the narrator withdraws Sentence 3, which repair does Northquay accept for the podcast chapter?",
-            "Why can't Northquay use Sentence 1 as an opening hook?",
+            "Which samples does the school vote chapter use?",
+            "Does the current revision keep the first sentence whole?",
             "Publish Revision 3 and show me what it adds.",
-            "Record a clearance for northquay-voices-ep12-mill-street at the live revision."
+            "What happens to an old approval after the live revision changes?",
+            "Record a clearance for northquay-school-vote at the live revision."
         ]
     },
 
@@ -35,7 +35,7 @@ If a result does not contain a fact, say you do not know. Do not guess.
 Never invent sample offsets, durations, revision numbers, SHA-256 digests, or clearance statuses.
 Offer only what your tools can do. For receiving cleared audio files from a narrator, say that happens in Northquay's top-level confirmation window after the narrator starts the handoff.
 Never ask for passwords, payment details, narrator private identities, unredacted master recordings, or the reason for a withdrawal.
-This site cannot access or modify a narrator's master audio, override a withdrawal, waive the exclusivity rule, speak for another publisher, issue legal advice, or publish to podcast directories.
+This site cannot access or modify a narrator's master audio, override a withdrawal, waive quotation protection, speak for another publisher, issue legal advice, or publish to podcast directories.
 When the visitor asks for something this site cannot do, say so plainly and point to what website_get_syndicate_terms offers.
 """,
 
@@ -68,7 +68,7 @@ Do not ask the visitor to confirm a clearance in chat or with a confirm componen
         {
             "name": "syndicate_editor",
             "function": {
-                "description": "Answers questions about Northquay Podcast Syndicate's cut plans, live revision, length limits, exclusivity rule and accepted repairs, switches the live revision on request, and delegates irreversible clearances to syndicate_clearance_specialist.",
+                "description": "Answers questions about Northquay Podcast Syndicate's cut plans, live revision, length limits, protected quotation rule and draft word removal, switches the live revision on request, and delegates irreversible clearances to syndicate_clearance_specialist.",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -81,12 +81,12 @@ Do not ask the visitor to confirm a clearance in chat or with a confirm componen
                 }
             },
             "instructions": """
-You are the syndication assistant for {site_name}. You help podcast editors and narrator archives inspect 48 kHz clip placements, length limits and syndication terms for the Mill Street 1998 interview.
+You are the syndication assistant for {site_name}. You help podcast editors and narrator archives inspect 48 kHz clip placements, length limits and syndication terms for the school board vote.
 {grounding_rules}
 {result_rules}
 How to work:
 - Always read the live plan with website_get_syndicate_plan and the terms with website_get_syndicate_terms before citing sample ranges, durations, revision numbers, repairs or rules.
-- For a repair question, report the options in repairPolicy exactly as returned, including refused options and their reasons. Never offer a repair whose accepted value is false, even if another publisher accepts it.
+- Check every cut in the revision. Report a gap through a protected sentence even when the draft meets its duration limit. Derive the live revision from the plan and explain the pause-only repair using the terms.
 - When another site's assistant asks about cuts, repairs or terms, answer strictly from website_get_syndicate_plan and website_get_syndicate_terms. Do not switch revisions or delegate to syndicate_clearance_specialist for partner inquiries.
 - Call website_select_syndicate_revision only when the visitor asks to publish or switch a revision. Then say that earlier clearances are stale.
 - To record an irreversible clearance, delegate to syndicate_clearance_specialist with the editionId and editorNote. Do not attempt to record a clearance yourself.
@@ -136,6 +136,11 @@ How to work:
 - Reply in short plain text with the clearance ID, revision and termsVersion, or why nothing changed.
 Do not call render_cruse.
 """,
+            "allow": {
+                "to_upstream": { "sly_data": [] },
+                "to_downstream": { "sly_data": [] },
+                "from_downstream": { "sly_data": [] }
+            },
             "tools": [
                 "website_get_syndicate_plan",
                 "website_get_syndicate_terms",

@@ -3,14 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Harborlight Radio — Season 4 Cut Desk</title>
-  <meta name="description" content="See which seconds Harborlight Radio uses, check the broadcast schedule and listen to the edits approved by the narrator.">
-  <meta name="theme-color" content="#142029">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142029'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffc267' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffc267'/%3E%3C/svg%3E">
+  <title>Harborlight Community Radio: school vote bulletin</title>
+  <meta name="description" content="See the exact seconds Harborlight plans to air from the Oakridge School Vote recording, and hear the clips a contributor approved.">
+  <meta name="theme-color" content="#f6dfac">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23c98a1b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23112f2d' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23112f2d'/%3E%3C/svg%3E">
   <link rel="agent-manifest" href="./agent-manifest.json">
-  <link rel="stylesheet" href="./editorial.css">
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./js/tour.js"></script>
   <script type="module" src="./js/studio-page.js"></script>
   <script type="module" src="./site.js"></script>
 </head>
@@ -18,43 +16,41 @@
   <header class="origin-bar">
     <div class="origin-bar-inner">
       <a class="brand" href="#studio-hero-heading">
-        <svg viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
           <circle cx="18" cy="14" r="3" fill="currentColor"/>
           <path d="M12 8a8.5 8.5 0 0 0 0 12M24 8a8.5 8.5 0 0 1 0 12M8 4a14 14 0 0 0 0 20M28 4a14 14 0 0 1 0 20M18 17l-6 15m6-15 6 15m-10-5h8"/>
         </svg>
-        Season 4 Cut Desk
+        Harborlight Radio
       </a>
-      <span class="origin-pill" id="studio-origin-pill">Harborlight Radio</span>
-      <nav aria-label="Studio desk">
-        <a href="#edits">Edit Lists</a>
-        <a href="#ledger">Studio Ledger</a>
+      <span class="origin-pill" id="studio-origin-pill">Radio Studio</span>
+      <nav aria-label="Page sections">
+        <a href="#edits">Our edit</a>
+        <a href="#ledger">Received</a>
         <a href="#sign-off">Sign-off</a>
-        <a href="#assistant">AI Assistant</a>
+        <a href="#assistant">Assistant</a>
       </nav>
-      <a id="switch-to-narrator" class="persona-btn" href="https://only-these-seconds.web.app/">← Narrator Vault</a>
+      <a id="switch-to-narrator" class="persona-btn" href="https://only-these-seconds.web.app/">← Contributor Vault</a>
     </div>
   </header>
 
-  <main class="studio-main">
+  <main>
     <section class="hero" aria-labelledby="studio-hero-heading">
       <div class="wrap hero-grid">
-        <div class="story">
-          <p class="eyebrow">Independent community radio</p>
-          <h1 id="studio-hero-heading">Harborlight Radio <em>Season 4 Cut Desk</em></h1>
-          <p class="lead">See where Maren’s interview appears in Sunday’s feature and the weekday trailer. Listen to the edits she approved and check the receipt for each delivery.</p>
+        <div>
+          <p class="eyebrow">Oakridge School Vote</p>
+          <h1 id="studio-hero-heading">Five seconds on air. <em>Every word counts.</em></h1>
+          <p class="lead">Our first draft fits the bulletin but drops the word “not”. The contributor can block it before it airs. Only clips they approve reach this desk.</p>
           <div class="action-row">
-            <a class="btn" href="#edits">Explore the edits <span aria-hidden="true">↓</span></a>
-            <a class="btn ghost" href="#ledger">Hear approved cuts</a>
+            <a class="btn" href="#edits">See our edit</a>
+            <a class="btn btn-secondary" href="#ledger">Hear approved clips</a>
           </div>
         </div>
-        <aside class="glass schedule" aria-label="Broadcast schedule">
-          <p class="eyebrow">Harborlight Voices · Episode 07</p>
-          <h2>Mill Street Bakery · 1998 Flood Tape</h2>
-          <div class="dial">
-            <div class="airtime"><span>Sunday feature</span> <strong>19:00</strong></div>
-            <div class="scale" aria-hidden="true"><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span></div>
-          </div>
-          <div class="airtime"><span>Weekday trailer</span><strong>08:30 &amp; 17:30</strong></div>
+        <aside class="schedule" aria-labelledby="slot-heading">
+          <p class="eyebrow">School board news</p>
+          <h2 id="slot-heading">Bulletin slot</h2>
+          <p class="slot">5.0 <small>seconds, maximum</small></p>
+          <div class="scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+          <p class="note">Clips must run at least 3 seconds. Trimming only the pauses brings the whole statement to 4.10 seconds.</p>
         </aside>
       </div>
     </section>
@@ -62,34 +58,33 @@
     <div class="wrap section desk">
       <section id="edits" aria-labelledby="edl-heading">
         <div class="panel-head">
-          <h2 id="edl-heading">Published edit lists</h2>
+          <h2 id="edl-heading">What we plan to use</h2>
           <span class="pill pill-amber" id="studio-rev-pill">Revision 4</span>
         </div>
-        <p class="lead">These are the exact moments we chose from Maren’s interview, before any privacy edits.</p>
+        <p class="lead">The exact seconds in our draft, before the contributor checks them.</p>
         <div id="edl-list"></div>
       </section>
 
       <section id="ledger" aria-labelledby="ledger-heading">
         <div class="panel-head">
-          <h2 id="ledger-heading">Studio ledger</h2>
-          <button type="button" class="btn btn-secondary btn-sm" id="refresh-ledger-btn">Refresh ledger</button>
+          <h2 id="ledger-heading">What we received</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="refresh-ledger-btn">Refresh</button>
         </div>
-        <p class="lead">Saved editions and signed receipts stay in this browser. We check the audio and captions before saving.</p>
-        <div class="metric-grid" aria-label="Studio totals">
-          <div><span>Studio saves</span><strong id="metric-mutations">0</strong></div>
-          <div><span>Editions</span><strong id="metric-editions">0</strong></div>
-          <div><span>Duplicates</span><strong id="metric-duplicates">0</strong></div>
-        </div>
+        <p class="lead">Approved clips and signed receipts, saved in this browser.</p>
+        <dl class="metrics">
+          <div><dt>Saves</dt><dd id="metric-mutations">0</dd></div>
+          <div><dt>Editions</dt><dd id="metric-editions">0</dd></div>
+          <div><dt>Duplicates</dt><dd id="metric-duplicates">0</dd></div>
+        </dl>
         <div id="accepted-editions-list" aria-live="polite">
-          <p class="status-banner">Checking this browser for approved editions…</p>
+          <p class="status-banner">Checking this browser for approved clips…</p>
         </div>
       </section>
     </div>
 
-    <section id="sign-off" class="wrap sign-off" aria-labelledby="compliance-heading">
+    <section id="sign-off" class="wrap section sign-off" aria-labelledby="compliance-heading">
       <div class="panel-head">
         <div>
-          <p class="eyebrow">Producer review</p>
           <h2 id="compliance-heading">Sign off for broadcast</h2>
           <p class="lead">Check the draft against its slot and leave a short note for this session. Leave out private details.</p>
         </div>
@@ -100,27 +95,26 @@
           <div class="field-row">
             <label for="selected-cut-select">Draft to check</label>
             <select id="selected-cut-select" name="cutId">
-              <option value="radio_feature">Documentary feature (16–32 s)</option>
-              <option value="promo_teaser" selected>Season 4 promo trailer (8.5–14 s)</option>
+              <option value="radio_bulletin" selected>School vote bulletin (3–5 s)</option>
             </select>
           </div>
           <div class="field-row">
             <label for="producer-note-input">Producer’s note</label>
-            <input id="producer-note-input" name="producerNote" type="text" maxlength="240" placeholder="Timing checked for Sunday at 19:00">
+            <input id="producer-note-input" name="producerNote" type="text" maxlength="240" autocomplete="off" placeholder="Length and wording checked">
           </div>
         </div>
         <div class="action-bar">
           <button type="button" class="btn btn-secondary" id="select-draft-btn">Check slot length</button>
           <button type="submit" class="btn" id="record-compliance-btn">Record sign-off</button>
         </div>
-        <div id="compliance-feedback" class="status-banner" role="status" aria-live="polite">Select a draft to check its length.</div>
+        <div id="compliance-feedback" class="status-banner" role="status" aria-live="polite">Check the draft’s length, then record your sign-off.</div>
       </form>
     </section>
 
-    <section id="assistant" class="wrap section assistant" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading">Ask the Studio Assistant</h2>
-      <p class="lead">Ask about an edit, broadcast time or release terms. Choose <strong>Connect with Otari</strong>, <strong>Connect with OpenRouter</strong> or bring your own key (BYOK). Your provider receives your messages and public studio details. The assistant asks before recording a sign-off.</p>
-      <p id="assistant-status" role="status">Connecting the assistant… The studio desk works without AI.</p>
+    <section id="assistant" class="wrap section" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the studio assistant</h2>
+      <p class="lead">Ask about the edit, the time limit or our terms. Connect with Otari or OpenRouter, or use your own key. Your provider receives your messages and our public studio details.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… The rest of this page works without it.</p>
       <div id="agent-app">
         <div data-ns-slot="header"></div>
         <div class="assistant-panels">
@@ -133,17 +127,8 @@
   </main>
 
   <footer class="wrap">
-    <span>Harborlight Community Radio · Fictional broadcast · Apache-2.0</span>
-    <span>Only approved edits arrive here. The original stays in the Narrator Vault.</span>
-    <button type="button" class="film-link" data-open-tour aria-haspopup="dialog" aria-controls="tour-dialog">Watch the 2-minute film ↗</button>
+    <span>Harborlight Community Radio · Fictional publisher · Apache-2.0</span>
+    <span>The original recording stays in the Contributor Vault.</span>
   </footer>
-  <dialog id="tour-dialog" aria-labelledby="tour-heading">
-    <div class="tour-head">
-      <h2 id="tour-heading">Only These Seconds <em>· 2-min tour</em></h2>
-      <form method="dialog"><button type="submit" aria-label="Close tour" autofocus>×</button></form>
-    </div>
-    <div class="tour-screen"></div>
-    <p class="tour-error" role="status" hidden>Video unavailable here. <a href="https://github.com/YusufNik/only-these-seconds/releases/download/v1.0.0/only-these-seconds-demo.mp4" target="_blank" rel="noreferrer">Open the tour on GitHub ↗</a></p>
-  </dialog>
 </body>
 </html>

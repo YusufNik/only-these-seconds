@@ -3,14 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Only These Seconds — Narrator Vault</title>
-  <meta name="description" content="Hear where your words appear in a documentary and a trailer. Pull one sentence from both, then send only the audio you approve.">
-  <meta name="theme-color" content="#101820">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36' fill='%2355cfbd'%3E%3Cpath fill-rule='evenodd' d='M18 1a16.5 16.5 0 1 0 0 33h17v-2.5h-8.3A16.5 16.5 0 0 0 18 1Zm0 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-7 12a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm14 0a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-7-2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Z'/%3E%3C/svg%3E">
+  <title>Only These Seconds: one word flips my vote</title>
+  <meta name="description" content="Two clips from the same voice note. Hear what happens when an editor cuts one word, then keep your sentence whole before anyone publishes it.">
+  <meta name="theme-color" content="#f6f2e8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23112f2d'/%3E%3Cg fill='none' stroke='%23c7f2cf' stroke-width='3'%3E%3Ccircle cx='11' cy='18' r='5'/%3E%3Ccircle cx='25' cy='18' r='5'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="agent-manifest" href="./agent-manifest.json">
   <link rel="stylesheet" href="./editorial.css">
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./js/tour.js"></script>
   <script type="module" src="./js/vault-page.js"></script>
   <script type="module" src="./site.js"></script>
 </head>
@@ -18,185 +17,217 @@
   <header class="origin-bar">
     <div class="origin-bar-inner">
       <a class="brand" href="#hero-heading">
-        <svg viewBox="0 0 36 36" width="34" height="34" fill="currentColor" aria-hidden="true">
-          <path fill-rule="evenodd" d="M18 1a16.5 16.5 0 1 0 0 33h17v-2.5h-8.3A16.5 16.5 0 0 0 18 1Zm0 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-7 12a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm14 0a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-7-2a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2Z"/>
-        </svg>
+        <svg viewBox="0 0 36 24" width="34" height="23" aria-hidden="true"><rect width="36" height="24" rx="7" fill="#112f2d"/><g fill="none" stroke="#c7f2cf" stroke-width="2.6"><circle cx="11" cy="12" r="4.2"/><circle cx="25" cy="12" r="4.2"/></g></svg>
         Only These Seconds
       </a>
-      <span class="origin-pill" id="vault-origin-pill">Narrator Vault</span>
-      <nav aria-label="Narrator Vault">
-        <a href="#tape-section">The Tape</a>
-        <a href="#cuts-section">Studio Edits</a>
-        <a href="#witness-section">Receipts</a>
-        <a href="#assistant">AI Assistant</a>
+      <span class="origin-pill" id="vault-origin-pill">Contributor Vault</span>
+      <nav aria-label="Page sections">
+        <a href="#stage-what-i-said">The quote</a>
+        <a href="#stage-publishers">Editors</a>
+        <a href="#stage-delivery">Delivery</a>
+        <a href="#assistant">Assistant</a>
       </nav>
       <a id="switch-to-producer" class="persona-btn" href="https://yusufnik.github.io/only-these-seconds/" target="ots_producer_tab" rel="noopener">Radio Studio ↗</a>
       <a id="switch-to-syndicate" class="persona-btn" href="https://northquay-podcast.firebaseapp.com/" target="ots_syndicate_tab" rel="noopener">Podcast Syndicate ↗</a>
     </div>
   </header>
 
-  <main class="vault-main">
-    <section class="hero" aria-labelledby="hero-heading">
-      <div class="wrap hero-grid">
-        <div class="story">
-          <p class="eyebrow">Maren · Mill Street Bakery, 1998</p>
-          <h1 id="hero-heading">I gave them my story. <em>I didn’t give them my brother’s.</em></h1>
-          <p class="lead">The radio studio used one private sentence twice. Hear it on Maren’s tape, then pull it from the documentary and the trailer in one edit.</p>
-          <div class="action-row">
-            <a class="btn" href="#tape-section">Open the tape desk <span aria-hidden="true">↓</span></a>
-            <a class="import-link" href="#byo-bar">Use your own recording</a>
-          </div>
-        </div>
+  <main>
+    <section class="wrap hero" aria-labelledby="hero-heading">
+      <h1 id="hero-heading">One word flips <em>my vote.</em></h1>
+      <p class="lead">Two clips from the same voice note. Hear what happens when an editor cuts one word.</p>
 
-        <aside class="glass tape-card" aria-labelledby="tape-title">
-          <div class="tape-label"><span>Reel 07 · Mill Street</span><span>1998 / 48 kHz</span></div>
-          <h2 id="tape-title">One tape, two radio edits</h2>
-          <div class="timelines" aria-live="polite" aria-atomic="true">
-            <div class="track">
-              <div class="track-label"><strong>Original Tape</strong><span id="original-time">26.7 s</span></div>
-              <canvas id="original-preview" width="920" height="86" aria-hidden="true"></canvas>
-            </div>
-            <div class="track">
-              <div class="track-label"><strong>Documentary Feature</strong><span id="feature-time">26.7 s</span></div>
-              <canvas id="feature-preview" width="920" height="86" aria-hidden="true"></canvas>
-            </div>
-            <div class="track">
-              <div class="track-label"><strong>Season 4 Promo Trailer</strong><span id="trailer-time">10.8 s</span></div>
-              <canvas id="trailer-preview" width="920" height="86" aria-hidden="true"></canvas>
-            </div>
+      <div class="studio" id="hero-studio">
+        <article class="strip" id="hero-master-card" aria-label="Original recording">
+          <div class="strip-label"><span class="label">What I said</span><span class="pill">Original</span></div>
+          <blockquote>I do <mark>not</mark> support closing our school.</blockquote>
+          <div class="wave-line">
+            <button type="button" class="round" id="hero-play-orig-btn" aria-label="Play what I said">▶</button>
+            <div class="wave"><canvas id="hero-orig-wave" width="1800" height="86" aria-hidden="true"></canvas><div class="cursor" id="hero-orig-cursor"></div></div>
+            <span class="time" id="hero-orig-time">2.30 s</span>
           </div>
-          <div class="preview-controls">
-            <button class="preview" type="button" id="hear-cue3-btn" disabled>▶ Hear Sentence 3</button>
-            <button class="preview pull" type="button" id="hero-pull-btn" disabled>✂ Pull Sentence 3 now</button>
+        </article>
+        <article class="strip blocked" id="hero-draft-card" aria-label="Proposed radio clip">
+          <div class="strip-label"><span class="label">Proposed radio clip</span><span class="pill" id="hero-draft-flag">Word removed</span></div>
+          <blockquote>I do <mark>not</mark> support closing our school.</blockquote>
+          <div class="wave-line">
+            <button type="button" class="round" id="hero-play-draft-btn" aria-label="Play the proposed radio clip">▶</button>
+            <div class="wave"><canvas id="hero-draft-wave" width="1800" height="86" aria-hidden="true"></canvas><div class="cursor" id="hero-draft-cursor"></div></div>
+            <span class="time" id="hero-draft-time">2.09 s</span>
           </div>
-          <a href="#repair-studio-panel" id="hero-repair-link" hidden>Choose a new trailer opening ↓</a>
-          <p class="tape-note" id="hero-note">Coral marks Sentence 3 wherever the studio used it.</p>
-        </aside>
+        </article>
+        <div class="hero-tools">
+          <div role="status" aria-live="polite">
+            <strong id="hero-status-title">Blocked. The word "not" is missing.</strong>
+            <span id="hero-status-reason">Use the whole sentence or leave it out.</span>
+          </div>
+          <button type="button" class="btn" id="hero-keep-whole-btn">Keep my sentence whole</button>
+        </div>
+      </div>
+
+      <div class="hero-after">
+        <button type="button" class="btn btn-secondary" id="hero-compare-btn">▶ Hear both · 5 seconds</button>
+        <details>
+          <summary>How the check works</summary>
+          <p id="hero-proof-detail">You mark a sentence to keep whole. Before a clip can leave this page, we compare it with your recording. A clip may use the whole sentence or none of it. If any part is missing, the clip is blocked.</p>
+        </details>
       </div>
     </section>
 
-    <section class="wrap section" id="tape-section" aria-labelledby="master-heading">
-      <div class="tour-strip" role="group" aria-label="Try the three steps">
-        <button type="button" class="tour-step-btn" id="step-fetch-peer-btn" disabled>
-          <span class="tour-step-num">1 · Ask Harborlight Radio</span>
-          <span class="tour-step-label">Fetch live studio edit list</span>
-          <span class="tour-step-sub" id="step-fetch-sub">Verifies the studio before contact</span>
-        </button>
-        <button type="button" class="tour-step-btn" id="step-withdraw-cue3-btn">
-          <span class="tour-step-num">2 · Pull Sentence 3</span>
-          <span class="tour-step-label">Cut from documentary &amp; trailer</span>
-          <span class="tour-step-sub" id="step-withdraw-sub">Removes those seconds from both files</span>
-        </button>
-        <button type="button" class="tour-step-btn" id="step-handoff-btn">
-          <span class="tour-step-num">3 · Deliver Cleared Cuts</span>
-          <span class="tour-step-label">Send to Studio &amp; test crash recovery</span>
-          <span class="tour-step-sub" id="step-handoff-sub">Try dropping the reply + pressing F5</span>
-        </button>
-      </div>
-
+    <section class="wrap section" id="stage-what-i-said" aria-labelledby="said-heading">
       <div class="panel-head">
         <div>
-          <h2 id="master-heading">1. Listen and choose what stays private</h2>
-          <p class="lead fixture-only">Maren’s story is fictional. Play any sentence, then choose the edits to remove it from.</p>
+          <h2 id="said-heading">1. What I said</h2>
+          <p class="lead fixture-only">Choose how each sentence may be used. Keep it whole, or cut it out of every clip.</p>
         </div>
         <div class="action-row">
           <span class="pill" id="vault-version-pill">Version 0</span>
-          <span class="pill" id="peer-source-pill">Local preview</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="reset-vault-btn">Reset edits</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="reset-vault-btn">Start over</button>
         </div>
       </div>
       <div id="draft-warning" class="status-box err" role="alert" hidden></div>
-      <div class="byo-bar" id="byo-bar">
-        <div>
-          <h3>Use your own recording</h3>
-          <p id="byo-status" role="status">Audio and captions stay in this tab. Download your edits before leaving.</p>
+      <div class="tape">
+        <div class="tape-head">
+          <strong id="master-wave-status">Loading the recording…</strong>
+          <span id="master-meta-badge">Hidden file tags are removed from every clip</span>
         </div>
-        <label>Recording
-          <input id="byo-audio-input" type="file" accept=".wav,.mp3,.m4a,.ogg,.webm,audio/*" disabled>
-        </label>
-        <label>Captions (optional)
-          <input id="byo-vtt-input" type="file" accept=".vtt,.srt" disabled>
-        </label>
-        <button type="button" class="btn btn-secondary btn-sm" id="byo-return-btn" hidden>Return to Maren’s 1998 tape</button>
+        <canvas id="master-waveform" class="wave-canvas" width="1120" height="96" role="img" aria-label="Waveform of the original recording. Use the audio player below to move through it."></canvas>
+        <audio id="master-audio-player" aria-label="Original recording" controls preload="auto"></audio>
       </div>
-      <div class="waveform-wrap">
-        <div class="waveform-header">
-          <strong id="master-wave-status">Loading the original tape…</strong>
-          <div class="waveform-legend"><span>Original</span><span>In trailer</span><span>Pulled</span></div>
+      <div id="cue-list" class="cue-list" role="region" aria-label="Sentences in this recording"></div>
+
+      <details id="byo-details">
+        <summary>Use your own recording (stays in your browser)</summary>
+        <div id="byo-bar">
+          <p id="byo-status" role="status">Audio and captions stay in this tab. Download your clips before you leave.</p>
+          <label>Recording
+            <input id="byo-audio-input" type="file" accept=".wav,.mp3,.m4a,.ogg,.webm,audio/*" disabled>
+          </label>
+          <label>Captions (optional)
+            <input id="byo-vtt-input" type="file" accept=".vtt,.srt" disabled>
+          </label>
+          <div class="action-row" id="byo-selection" hidden>
+            <span id="byo-selection-time" role="status">Drag across the waveform</span>
+            <button type="button" class="btn btn-sm" id="byo-protect-btn" disabled>Protect selected span</button>
+            <button type="button" class="btn btn-vermilion btn-sm" id="byo-mark-btn" disabled>Cut out selected span</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="byo-return-btn" hidden>Return to the school vote recording</button>
         </div>
-        <canvas id="master-waveform" class="wave-canvas" width="1120" height="112" aria-label="Original tape. Use the audio player below to seek."></canvas>
-        <div class="action-row" id="byo-selection" hidden>
-          <span id="byo-selection-time" role="status">Drag to select a span</span>
-          <button type="button" id="byo-mark-btn" class="btn btn-vermilion btn-sm" disabled>Mark selected span private</button>
-        </div>
-        <div class="master-audio-row">
-          <audio id="master-audio-player" aria-label="Original interview with Maren" controls preload="auto"></audio>
-          <span id="master-meta-badge">Hidden file tags: stripped clean (0 on export)</span>
-        </div>
-      </div>
-      <div id="cue-list" class="cue-list" role="region" aria-label="Interview sentences"></div>
-      <div id="vault-feedback" class="status-box" role="status" aria-live="polite">You’re listening to a local preview. Choose “Ask Harborlight Radio” to check the studio’s current edits.</div>
+      </details>
     </section>
 
-    <section id="repair-studio-panel" class="wrap repair-panel" aria-labelledby="repair-heading" tabindex="-1" hidden>
+    <section class="wrap section" id="stage-publishers" aria-labelledby="publishers-heading">
       <div class="panel-head">
         <div>
-          <p class="eyebrow">Trailer duration check</p>
-          <h2 id="repair-heading">Removing Sentence 3 made the promo trailer too short</h2>
+          <h2 id="publishers-heading">2. Who wants to use it?</h2>
+          <p class="lead fixture-only">Two editors want this recording, each with a different time limit. Ask what they plan to use. You approve the request first.</p>
         </div>
-        <span class="pill pill-vermilion" id="repair-shortfall-pill" role="status">3.62 s short</span>
       </div>
-      <p class="lead" id="repair-description">Harborlight Radio’s promo slot requires 8.5–14.0 seconds. Pulling Sentence 3 dropped it from 10.8 s to 4.9 s. Pick how you’d like to repair it:</p>
-      <div id="repair-options-grid" class="repair-options" role="radiogroup" aria-label="Trailer repair choices"></div>
+      <div class="ask-row">
+        <button type="button" class="btn" id="ask-publishers-btn">Check both editors</button>
+        <span class="pill" id="peer-source-pill">Local preview</span>
+      </div>
+      <div class="pair" id="publishers-grid">
+        <article class="pub-card radio" id="pub-card-radio" aria-labelledby="radio-name">
+          <div class="cut-head">
+            <div>
+              <h3 id="radio-name">Harborlight Community Radio</h3>
+              <p class="limit" id="radio-limit-label">Maximum 5 seconds</p>
+            </div>
+            <span class="pill pill-vermilion" id="radio-status-badge">🔴 Blocked</span>
+          </div>
+          <div class="verdict">
+            <p id="radio-verdict-text">The word "not" is missing.</p>
+            <span class="time" id="radio-duration-text">3.33 s</span>
+          </div>
+          <canvas class="clip-wave" id="radio-wave" width="1120" height="86" aria-hidden="true"></canvas>
+          <audio id="radio-audio" controls preload="metadata" aria-label="Harborlight radio clip"></audio>
+          <div class="action-row">
+            <a class="btn btn-secondary btn-sm" id="radio-download-wav" download="harborlight-radio.wav">Download audio</a>
+            <a class="btn btn-secondary btn-sm" id="radio-download-vtt" download="harborlight-radio.vtt">Download captions</a>
+          </div>
+          <div class="card-foot">
+            <button type="button" class="btn" id="ask-cutline-btn">Trim the pauses with Cutline</button>
+            <p class="note" id="cutline-status-note">Cutline receives only start and end times. Your words and audio stay here.</p>
+          </div>
+        </article>
+        <article class="pub-card podcast" id="pub-card-podcast" aria-labelledby="podcast-name">
+          <div class="cut-head">
+            <div>
+              <h3 id="podcast-name">Northquay Podcast Syndicate</h3>
+              <p class="limit" id="podcast-limit-label">Maximum 8 seconds · Rev 2</p>
+            </div>
+            <span class="pill pill-teal" id="podcast-status-badge">🟢 Ready</span>
+          </div>
+          <div class="verdict">
+            <p id="podcast-verdict-text">Your sentence is intact.</p>
+            <span class="time" id="podcast-duration-text">8.00 s</span>
+          </div>
+          <canvas class="clip-wave" id="podcast-wave" width="1120" height="86" aria-hidden="true"></canvas>
+          <audio id="podcast-audio" controls preload="metadata" aria-label="Northquay podcast clip"></audio>
+          <div class="action-row">
+            <a class="btn btn-secondary btn-sm" id="podcast-download-wav" download="northquay-podcast.wav">Download audio</a>
+            <a class="btn btn-secondary btn-sm" id="podcast-download-vtt" download="northquay-podcast.vtt">Download captions</a>
+          </div>
+          <div class="card-foot">
+            <button type="button" class="btn btn-secondary" id="podcast-refresh-btn">Refresh live revision</button>
+            <p class="note fixture-only">Northquay can change its plan. An approval for an older revision is refused.</p>
+          </div>
+        </article>
+      </div>
+      <div id="vault-feedback" class="status-box" role="status" aria-live="polite">This is a local preview. Check both editors to load their current plans.</div>
     </section>
 
-    <section class="wrap section" id="cuts-section" aria-labelledby="cuts-heading">
+    <section class="wrap section" id="stage-delivery" aria-labelledby="delivery-heading">
       <div class="panel-head">
         <div>
-          <h2 id="cuts-heading">2. Listen to both edits</h2>
-          <p class="lead">The cuts skip the seconds you pulled. Play the results or download the audio and retimed captions.</p>
+          <h2 id="delivery-heading">3. What did they actually receive?</h2>
+          <p class="lead">Each editor confirms in their own window and returns a receipt. If a reply goes missing, sending stays locked until you check what they saved.</p>
         </div>
-        <span class="pill" id="aggregate-excised-pill" role="status">No audio removed</span>
+        <span class="pill" id="customs-guard-pill">Permissions checked before contact</span>
       </div>
-      <div id="cuts-grid" class="cuts-grid"></div>
+      <div id="handoff-section">
+        <p id="handoff-summary-line" role="status">Nothing has been sent yet.</p>
+        <div class="pair">
+          <article class="delivery-card radio" aria-labelledby="radio-delivery-name">
+            <div class="cut-head">
+              <h3 id="radio-delivery-name">Harborlight Radio</h3>
+              <span class="pill" id="radio-receipt-pill">Not sent</span>
+            </div>
+            <p class="note">To try crash recovery, choose “Simulate lost reply” in Harborlight’s window, then reload this page.</p>
+            <div class="action-row">
+              <button type="button" class="btn" id="send-radio-btn">Approve &amp; send to Harborlight Radio&nbsp;↗</button>
+              <button type="button" class="btn btn-vermilion" id="reconcile-radio-btn" hidden>Check what Harborlight saved</button>
+            </div>
+          </article>
+          <article class="delivery-card podcast" aria-labelledby="podcast-delivery-name">
+            <div class="cut-head">
+              <h3 id="podcast-delivery-name">Northquay Podcast</h3>
+              <span class="pill" id="podcast-receipt-pill">Not sent</span>
+            </div>
+            <p class="note">Northquay keeps its own receipt. A missing reply here never resends the radio clip.</p>
+            <div class="action-row">
+              <button type="button" class="btn" id="send-podcast-btn">Approve &amp; send to Northquay Podcast&nbsp;↗</button>
+              <button type="button" class="btn btn-vermilion" id="reconcile-podcast-btn" hidden>Check what Northquay saved</button>
+            </div>
+          </article>
+        </div>
+      </div>
+      <details id="receipts-details">
+        <summary>Inspect signed delivery receipts</summary>
+        <oaw-write-witness id="vault-witness-drawer"></oaw-write-witness>
+      </details>
     </section>
 
-    <section id="handoff-section" class="wrap handoff-bar" aria-labelledby="handoff-heading">
-      <h2 id="handoff-heading">3. Send cleared audio to Harborlight Radio — safely</h2>
-      <p class="lead">Review the files in Harborlight Radio’s window. To test recovery, choose “Simulate lost reply” and reload this page. Send stays locked until you check the receipt.</p>
-      <p class="lead"><span id="private-handle-val">Archive ID stays private.</span> <span id="customs-guard-pill">Partner permissions checked before contact.</span></p>
-      <p id="handoff-summary-line" role="status">Seal your edits, then confirm delivery in the studio window.</p>
-      <div class="action-row">
-        <button type="button" class="btn btn-secondary" id="seal-package-btn">1. Seal cleared cuts</button>
-        <button type="button" class="btn" id="open-studio-handoff-btn">2. Send to studio ↗</button>
-        <button type="button" class="btn" id="reconcile-studio-btn" hidden>Check studio status</button>
-      </div>
-    </section>
-
-    <section class="wrap section" id="witness-section" aria-labelledby="witness-heading">
-      <div class="panel-head">
-        <div>
-          <p class="eyebrow">Delivery receipts</p>
-          <h2 id="witness-heading">Check what the studio saved</h2>
-          <p class="lead">If a reply goes missing, the vault checks the studio’s signed receipt before it lets you send again.</p>
-        </div>
-        <div class="action-row">
-          <a class="btn btn-secondary btn-sm" href="./witness-lab/">Try Crash &amp; Booking Lab ↗</a>
-          <button type="button" class="btn btn-secondary" id="run-benchmark-btn">Run 12-Case Accuracy Audit</button>
-        </div>
-      </div>
-      <oaw-write-witness id="vault-witness-drawer" open></oaw-write-witness>
-      <div id="benchmark-output" hidden></div>
-    </section>
-
-    <section id="assistant" class="wrap section assistant" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading">Ask the Narrator Assistant</h2>
-      <p class="lead">Choose <strong>Connect with Otari</strong> or <strong>Connect with OpenRouter</strong>, or bring your own key (BYOK). Your chosen provider receives your messages and public edit details. The original tape, archive ID and private notes stay here.</p>
-      <p id="assistant-status" role="status">Connecting the assistant… You can use the whole studio without AI.</p>
+    <section id="assistant" class="wrap section" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the assistant</h2>
+      <p class="lead">It can do the same steps for you, and asks before contacting anyone. Connect with Otari or OpenRouter, or use your own key. Your provider receives your messages and public clip details, never your recording.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… Everything above works without it.</p>
       <div class="starters" role="group" aria-label="Start a message">
-        <button type="button" disabled>Which radio cuts reuse Sentence 3?</button>
-        <button type="button" disabled>Pull Sentence 3 and suggest a trailer repair</button>
-        <button type="button" disabled>Ask Harborlight Radio for its current edit list</button>
+        <button type="button" disabled>Can both editors use this without cutting my sentence?</button>
+        <button type="button" disabled>Ask Cutline to trim only the pauses so the 5-second radio slot keeps my quote whole.</button>
+        <button type="button" disabled>Check Northquay Podcast's current revision and tell me if my quote fits.</button>
+        <button type="button" disabled>Approve and prepare my cleared clip for Harborlight Radio.</button>
       </div>
       <div id="agent-app">
         <div data-ns-slot="header"></div>
@@ -210,18 +241,16 @@
   </main>
 
   <footer class="wrap">
-    <span>Only These Seconds · Fictional interview · Apache-2.0</span>
-    <a id="footer-studio-link" href="https://yusufnik.github.io/only-these-seconds/" target="ots_producer_tab" rel="noopener">Harborlight Radio ↗</a>
-    <a id="footer-syndicate-link" href="https://northquay-podcast.firebaseapp.com/" target="ots_syndicate_tab" rel="noopener">Northquay Syndicate ↗</a>
-    <button type="button" class="film-link" data-open-tour aria-haspopup="dialog" aria-controls="tour-dialog">Watch the 2-minute film ↗</button>
+    <nav class="foot-links" aria-label="Project links">
+      <a href="/witness-lab/">Crash Recovery Lab</a>
+      <a href="https://github.com/YusufNik/only-these-seconds/tree/main/packages/oaw-write-witness">Write Witness npm package</a>
+      <a href="https://github.com/YusufNik/only-these-seconds/blob/main/docs/BENCHMARK_PAPER.md">Benchmarks &amp; Security Proofs</a>
+      <a href="./agent-manifest.json">Agent Manifest</a>
+      <a id="footer-studio-link" href="https://yusufnik.github.io/only-these-seconds/" target="ots_producer_tab" rel="noopener">Harborlight Radio</a>
+      <a id="footer-syndicate-link" href="https://northquay-podcast.firebaseapp.com/" target="ots_syndicate_tab" rel="noopener">Northquay Podcast</a>
+      <a href="https://github.com/YusufNik/only-these-seconds">Apache-2.0 on GitHub</a>
+    </nav>
+    <p>Fictional school vote and publishers · Synthetic demo voice (or drop your own local recording) · Protects participating workflows before delivery; cannot control later copies or judge wider editorial context.</p>
   </footer>
-  <dialog id="tour-dialog" aria-labelledby="tour-heading">
-    <div class="tour-head">
-      <h2 id="tour-heading">Only These Seconds <em>· 2-min tour</em></h2>
-      <form method="dialog"><button type="submit" aria-label="Close tour" autofocus>×</button></form>
-    </div>
-    <div class="tour-screen"></div>
-    <p class="tour-error" role="status" hidden>Video unavailable here. <a href="https://github.com/YusufNik/only-these-seconds/releases/download/v1.0.0/only-these-seconds-demo.mp4" target="_blank" rel="noreferrer">Open the tour on GitHub ↗</a></p>
-  </dialog>
 </body>
 </html>

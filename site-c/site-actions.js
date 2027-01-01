@@ -15,7 +15,7 @@ class SyndicateSiteActions {
   static getSyndicatePlanAction() {
     return {
       name: "get_syndicate_plan",
-      description: "Read Northquay's live cut plan: revision, state version, exact 48 kHz sample ranges, lengths, the exclusivity rule, which repairs are accepted if Sentence 3 is withdrawn, and whether the latest clearance is still current. Call before answering about cuts, repairs or revisions. Changes nothing.",
+      description: "Read Northquay's live cut plan: revision, state version, exact 48 kHz sample ranges, lengths, the social headline's missing word in Revision 3, and whether the latest clearance is still current. Call before answering about cuts, repairs or revisions. Changes nothing.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -23,8 +23,8 @@ class SyndicateSiteActions {
         properties: {
           edition: {
             type: "string",
-            enum: ["all", "podcast_chapter", "social_audiogram"],
-            description: "Which cut to return (default 'all'). social_audiogram exists only in Revision 3.",
+            enum: ["all", "podcast_chapter", "social_headline"],
+            description: "Which cut to return (default 'all'). social_headline exists only in Revision 3.",
           },
         },
       },
@@ -35,7 +35,7 @@ class SyndicateSiteActions {
   static getSyndicateTermsAction() {
     return {
       name: "get_syndicate_terms",
-      description: "Read Northquay's public syndication terms: allowed purposes, terms version, credit, expiry date, length limits, the exclusivity rule, saved editions count and state version. Changes nothing.",
+      description: "Read Northquay's public syndication terms: allowed purposes, terms version, credit, expiry date, length limits, protected sentence rule, saved editions count and state version. Changes nothing.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -49,7 +49,7 @@ class SyndicateSiteActions {
   static selectSyndicateRevisionAction() {
     return {
       name: "select_syndicate_revision",
-      description: "Call only when the visitor asks to publish or switch the live revision. Revision 2 has the podcast chapter only. Revision 3 adds the social audiogram. Switching makes earlier clearances stale. Returns the new revision and state version.",
+      description: "Call only when the visitor asks to publish or switch the live revision. Revision 2 has the podcast chapter only. Revision 3 adds the social headline that omits “not”. Switching makes earlier clearances stale. Returns the new revision and state version.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -63,14 +63,14 @@ class SyndicateSiteActions {
           },
         },
       },
-      execute: (args) => SyndicateApp.page.selectRevision(args.revision),
+      execute: (args) => SyndicateApp.page.publishRevision(args.revision),
     };
   }
 
   static recordSyndicateClearanceAction() {
     return {
       name: "record_syndicate_clearance",
-      description: "Record an irreversible editor clearance for the live revision of northquay-voices-ep12-mill-street. In this turn, first call website_get_syndicate_plan to read the live revision and version. The browser asks the editor to confirm before recording. Refuses a stale expectedVersion.",
+      description: "Record an irreversible editor clearance for the live revision of northquay-school-vote. In this turn, first call website_get_syndicate_plan to read the live revision and version. The browser asks the editor to confirm before recording. Refuses a stale expectedVersion.",
       effect: "irreversible",
       inputSchema: {
         type: "object",
@@ -79,7 +79,7 @@ class SyndicateSiteActions {
         properties: {
           editionId: {
             type: "string",
-            enum: ["northquay-voices-ep12-mill-street"],
+            enum: ["northquay-school-vote"],
             description: "The edition identifier from website_get_syndicate_plan.",
           },
           editorNote: {

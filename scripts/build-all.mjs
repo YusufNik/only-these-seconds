@@ -17,12 +17,13 @@ const AGENTGUARD = path.resolve(ROOT, "..", "ref", "agentguard");
 const BUILD_NET = path.join(AGENTIC_WEB, "skills", "agentify-website", "scripts", "build_network.mjs");
 
 function parseArgs(argv) {
-  const opts = { env: "local", siteA: null, siteB: null, siteC: null };
+  const opts = { env: "local", siteA: null, siteB: null, siteC: null, proxyUrl: null };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--env" && argv[i + 1]) opts.env = argv[++i];
     else if (argv[i] === "--site-a" && argv[i + 1]) opts.siteA = argv[++i].replace(/\/$/, "");
     else if (argv[i] === "--site-b" && argv[i + 1]) opts.siteB = argv[++i].replace(/\/$/, "");
     else if (argv[i] === "--site-c" && argv[i + 1]) opts.siteC = argv[++i].replace(/\/$/, "");
+    else if (argv[i] === "--proxy-url" && argv[i + 1]) opts.proxyUrl = argv[++i].replace(/\/$/, "");
   }
   if (!["local", "prod"].includes(opts.env)) {
     throw new Error(`--env must be 'local' or 'prod', got '${opts.env}'`);
@@ -38,6 +39,12 @@ function parseArgs(argv) {
     siteBOrigin: new URL(siteBBase).origin,
     siteCBase,
     siteCOrigin: new URL(siteCBase).origin,
+    proxyUrl: opts.proxyUrl,
+    cutlineBaseUrl: "https://creator-studio-pi-three.vercel.app",
+    cutlineOrigin: "https://creator-studio-pi-three.vercel.app",
+    cutlineNetworkUrl: "https://creator-studio-pi-three.vercel.app/cutline_studio",
+    agentCustomsOrigin: "https://montbaga.github.io",
+    agentCustomsNetworkUrl: "https://montbaga.github.io/agent-customs/agent_customs",
   };
 }
 
@@ -130,6 +137,14 @@ export const SITE_CONFIG = Object.freeze({
   syndicatePageUrl: ${JSON.stringify(`${cfg.siteCBase}/`)},
   syndicateHandoffUrl: ${JSON.stringify(`${cfg.siteCBase}/handoff.html`)},
   syndicateToolName: ${JSON.stringify(peerCToolName)},
+  cutlineLabel: "Cutline Studio",
+  cutlineOrigin: ${JSON.stringify(cfg.cutlineOrigin)},
+  cutlineBaseUrl: ${JSON.stringify(cfg.cutlineBaseUrl)},
+  cutlineBridgeUrl: ${JSON.stringify(`${cfg.cutlineBaseUrl}/bridge/action-bridge.html`)},
+  cutlineNetworkUrl: ${JSON.stringify(cfg.cutlineNetworkUrl)},
+  agentCustomsLabel: "Agent Customs",
+  agentCustomsOrigin: ${JSON.stringify(cfg.agentCustomsOrigin)},
+  agentCustomsNetworkUrl: ${JSON.stringify(cfg.agentCustomsNetworkUrl)},
 });
 `,
     "utf8",
@@ -151,7 +166,7 @@ export const STUDIO_CONFIG = Object.freeze({
   selfNetworkName: "harborlight_studio",
   selfNetworkUrl: ${JSON.stringify(peerBNetUrl)},
   callerOrigin: ${JSON.stringify(cfg.siteAOrigin)},
-  callerLabel: "Only These Seconds (Narrator Vault)",
+  callerLabel: "Only These Seconds (Contributor Vault)",
   callerPageUrl: ${JSON.stringify(`${cfg.siteABase}/`)},
 });
 `,
@@ -175,7 +190,7 @@ export const SYNDICATE_CONFIG = Object.freeze({
   selfNetworkName: "northquay_syndicate",
   selfNetworkUrl: ${JSON.stringify(peerCNetUrl)},
   callerOrigin: ${JSON.stringify(cfg.siteAOrigin)},
-  callerLabel: "Only These Seconds (Narrator Vault)",
+  callerLabel: "Only These Seconds (Contributor Vault)",
   callerPageUrl: ${JSON.stringify(`${cfg.siteABase}/`)},
 });
 `,
@@ -191,18 +206,25 @@ export const SYNDICATE_CONFIG = Object.freeze({
     [/, ask [A-Za-z0-9_]*northquay_syndicate\./g, `, ask ${peerCToolName}.`],
   ]);
 
-  // 5. site-a/agent-manifest.json (allowed_peers = Site B + Site C)
+  // 5. site-a/agent-manifest.json (allowed_peers = Site B + Site C + external Connections Map peers)
   const manifestA = JSON.parse(fs.readFileSync(path.join(siteA, "agent-manifest.json"), "utf8"));
-  manifestA.allowed_peers = fs.existsSync(siteC) ? [cfg.siteBOrigin, cfg.siteCOrigin] : [cfg.siteBOrigin];
+  const externalPeers = [cfg.cutlineOrigin, cfg.agentCustomsOrigin];
+  const basePeers = fs.existsSync(siteC) ? [cfg.siteBOrigin, cfg.siteCOrigin] : [cfg.siteBOrigin];
+  const preservedExtra = (manifestA.allowed_peers || []).filter(
+    (u) => !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]|yusufnik\.github\.io|northquay-podcast\.firebaseapp\.com)/.test(u),
+  );
+  manifestA.allowed_peers = [...new Set([...basePeers, ...externalPeers, ...preservedExtra])];
+  if (cfg.proxyUrl) {
+    manifestA.llm_router = {
+      base_url: cfg.proxyUrl,
+      publisher_funded: true,
+      mock: false,
+      byok_router: "https://api.otari.ai/api/v1",
+    };
+  }
   fs.writeFileSync(path.join(siteA, "agent-manifest.json"), `${JSON.stringify(manifestA, null, 2)}\n`, "utf8");
 
-  // 6. Read-only bridge callerOrigins
-  const siteACallers = fs.existsSync(siteC)
-    ? `[${JSON.stringify(cfg.siteBOrigin)}, ${JSON.stringify(cfg.siteCOrigin)}]`
-    : `[${JSON.stringify(cfg.siteBOrigin)}]`;
-  replaceLineOrPattern(path.join(siteA, "bridge", "bridge-actions.js"), [
-    [/callerOrigins:\s*\[[^\]]+\]/g, `callerOrigins: ${siteACallers}`],
-  ]);
+  // 6. Read-only bridge callerOrigins (Site A's stateless quote-plan bridge stays open ["*"] for reciprocal interop)
   replaceLineOrPattern(path.join(siteB, "bridge", "bridge-actions.js"), [
     [/callerOrigins:\s*\[[^\]]+\]/g, `callerOrigins: [${JSON.stringify(cfg.siteAOrigin)}]`],
   ]);
@@ -214,16 +236,17 @@ export const SYNDICATE_CONFIG = Object.freeze({
 
   // 7. Default links in HTML
   replaceLineOrPattern(path.join(siteA, "index.html"), [
-    [/id="switch-to-producer" class="persona-btn" href="https?:\/\/[^"]+"/g, `id="switch-to-producer" class="persona-btn" href="${cfg.siteBBase}/"`],
-    [/id="switch-to-syndicate" class="persona-btn" href="https?:\/\/[^"]+"/g, `id="switch-to-syndicate" class="persona-btn" href="${cfg.siteCBase}/"`],
-    [/id="footer-studio-link" href="https?:\/\/[^"]+"/g, `id="footer-studio-link" href="${cfg.siteBBase}/"`],
-    [/id="footer-syndicate-link" href="https?:\/\/[^"]+"/g, `id="footer-syndicate-link" href="${cfg.siteCBase}/"`],
+    [/(id="switch-to-producer"[^>]*href=")https?:\/\/[^"]+(")/g, `$1${cfg.siteBBase}/$2`],
+    [/(id="switch-to-syndicate"[^>]*href=")https?:\/\/[^"]+(")/g, `$1${cfg.siteCBase}/$2`],
+    [/(id="footer-studio-link"[^>]*href=")https?:\/\/[^"]+(")/g, `$1${cfg.siteBBase}/$2`],
+    [/(id="footer-syndicate-link"[^>]*href=")https?:\/\/[^"]+(")/g, `$1${cfg.siteCBase}/$2`],
   ]);
   replaceLineOrPattern(path.join(siteB, "index.html"), [
-    [/id="switch-to-narrator" class="persona-btn" href="https?:\/\/[^"]+"/g, `id="switch-to-narrator" class="persona-btn" href="${cfg.siteABase}/"`],
+    [/(id="switch-to-narrator"[^>]*href=")https?:\/\/[^"]+(")/g, `$1${cfg.siteABase}/$2`],
   ]);
   if (fs.existsSync(siteC)) {
     replaceLineOrPattern(path.join(siteC, "index.html"), [
+      [/(id="switch-to-narrator"[^>]*href=")https?:\/\/[^"]+(")/g, `$1${cfg.siteABase}/$2`],
       [/href="https?:\/\/only-these-seconds\.web\.app\/"/g, `href="${cfg.siteABase}/"`],
     ]);
   }

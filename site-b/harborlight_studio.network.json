@@ -1,12 +1,12 @@
 {
   "metadata": {
-    "description": "Inspect Harborlight Community Radio's 48 kHz edit decision lists, broadcast release terms, slot duration rules, and studio edition compliance.",
+    "description": "Inspect Harborlight Radio’s 5-second school vote bulletin, the missing word in its draft, exact 48 kHz sample ranges and release terms.",
     "sample_queries": [
-      "Which cuts reuse clips from the Mill Street 1998 interview, and what are their exact sample ranges?",
-      "What are Harborlight Studio's broadcast release terms and duration limits for the promo teaser?",
-      "Select the promo_teaser edition draft and check its broadcast slot constraints.",
-      "Record studio compliance acceptance for edition season4-ep07-mill-street at the current revision.",
-      "Can you edit the narrator's raw master recording or store their private archive rationale?"
+      "Which word did the school vote bulletin cut, and at what sample numbers?",
+      "Can both sentences fit the five-second radio slot?",
+      "Select radio_bulletin and check its running time.",
+      "What credit does this bulletin need?",
+      "Record a compliance note for harborlight-school-vote at the current revision."
     ]
   },
   "llm_config": {
@@ -42,7 +42,7 @@
           ]
         }
       },
-      "instructions": "\nYou are the studio assistant for {site_name}. You help radio producers and external narrator archives inspect 48 kHz clip placements, broadcast slot duration constraints, and release terms for the Mill Street 1998 documentary feature and promo teaser.\n{grounding_rules}\n{result_rules}\nHow to work:\n- Always read live cut plans with website_get_cut_plan and studio terms with website_get_release_terms before citing clip sample ranges, durations, revision numbers, or slot rules.\n- When another site's assistant asks about cut placements or release terms, answer strictly from website_get_cut_plan and website_get_release_terms; do not delegate to edition_compliance_specialist for read-only partner inquiries.\n- To record an irreversible local studio compliance sign-off on this page, delegate to edition_compliance_specialist with the editionId, producerNote, and requested action. Do not attempt to record compliance yourself.\n{cruse_rules}\n",
+      "instructions": "\nYou are the studio assistant for {site_name}. You help radio producers and external narrator archives inspect 48 kHz clip placements, broadcast slot duration constraints, and release terms for the school vote radio bulletin.\n{grounding_rules}\n{result_rules}\nHow to work:\n- Always read live cut plans with website_get_cut_plan and studio terms with website_get_release_terms before citing clip sample ranges, durations, revision numbers, or slot rules.\n- Distinguish slot length from quotation integrity. Report the draft gap and the pause-only repair from the cut plan and terms. A desk note cannot save or clear an audio file.\n- When another site's assistant asks about cut placements or release terms, answer strictly from website_get_cut_plan and website_get_release_terms; do not delegate to edition_compliance_specialist for read-only partner inquiries.\n- To record an irreversible local studio compliance sign-off on this page, delegate to edition_compliance_specialist with the editionId, producerNote, and requested action. Do not attempt to record compliance yourself.\n{cruse_rules}\n",
       "allow": {
         "to_upstream": {
           "sly_data": []
@@ -79,6 +79,17 @@
         }
       },
       "instructions": "\nYou handle irreversible studio compliance sign-off for {site_name}. The producer_desk talks to the visitor and sends you their request. You cannot see the chat history or ask the visitor directly.\nFacts come only from website_* tool results and from the request. Never invent revisions, digests, or compliance statuses.\n{result_rules}\nHow to work:\n- Call website_get_cut_plan and website_get_release_terms first in this turn to read the live revision and state version.\n- Call website_record_studio_acceptance only when the request specifies an editionId and a brief non-sensitive producerNote.\n- The browser asks the visitor to confirm before the sign-off runs. Do not ask for confirmation yourself.\n- Reply in short plain text with the recorded sign-off ID, revision, and termsVersion, or why nothing changed.\nDo not call render_cruse.\n",
+      "allow": {
+        "to_upstream": {
+          "sly_data": []
+        },
+        "to_downstream": {
+          "sly_data": []
+        },
+        "from_downstream": {
+          "sly_data": []
+        }
+      },
       "tools": [
         "website_get_cut_plan",
         "website_get_release_terms",
