@@ -60,7 +60,9 @@ export class AssistantMount {
       if (status) {
         status.textContent = needsKey
           ? "Choose a connection in AI model settings to send a message. Editing the recording needs no key."
-          : "Narrator Assistant connected. Partner permissions are checked before contact.";
+          : booted.engine.publisherFundedLLM
+            ? "Free demo chat ready (paid for by this site via Otari). Partner permissions are checked before contact."
+            : "Narrator Assistant connected. Partner permissions are checked before contact.";
       }
       if (!needsKey) {
         AssistantMount.greet();

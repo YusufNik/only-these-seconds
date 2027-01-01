@@ -37,13 +37,14 @@ if (process.env.ALLOW_LOCAL_ORIGINS === "1") {
   ALLOWED_ORIGINS.add("http://[::1]:8082");
 }
 
-const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES || 49152); // 48 KiB
-const MAX_TOKENS = Number(process.env.MAX_TOKENS || 512);
-const MAX_CONCURRENT_PER_IP = Number(process.env.MAX_CONCURRENT_PER_IP || 2);
+const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES || 98304); // 96 KiB
+const MAX_TOKENS = Number(process.env.MAX_TOKENS || 1024);
+const MAX_CONCURRENT_PER_IP = Number(process.env.MAX_CONCURRENT_PER_IP || 3);
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const MAX_REQ_PER_WINDOW = Number(process.env.MAX_REQ_PER_WINDOW || 20);
+const MAX_REQ_PER_WINDOW = Number(process.env.MAX_REQ_PER_WINDOW || 40);
 const MAX_DAILY_REQUESTS = Number(process.env.MAX_DAILY_REQUESTS || 600);
 const MAX_GLOBAL_REQUESTS = Number(process.env.MAX_GLOBAL_REQUESTS || 4000);
+const UPSTREAM_RETRIES = 3;
 
 const ipWindows = new Map();
 const ipConcurrent = new Map();
@@ -248,14 +249,27 @@ const server = http.createServer(async (req, res) => {
         ),
       };
 
-      const upstream = await fetch(`${UPSTREAM_BASE}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${OTARI_API_KEY}`,
-        },
-        body: JSON.stringify(forwarded),
-      });
+      const forwardBody = JSON.stringify(forwarded);
+      let upstream = null;
+      for (let attempt = 1; attempt <= UPSTREAM_RETRIES; attempt += 1) {
+        try {
+          upstream = await fetch(`${UPSTREAM_BASE}/chat/completions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${OTARI_API_KEY}`,
+            },
+            body: forwardBody,
+          });
+          if (![502, 503, 504].includes(upstream.status) || attempt === UPSTREAM_RETRIES) {
+            break;
+          }
+          await upstream.body?.cancel?.().catch(() => {});
+        } catch (fetchErr) {
+          if (attempt === UPSTREAM_RETRIES) throw fetchErr;
+        }
+        await new Promise((resolve) => setTimeout(resolve, attempt * 450));
+      }
 
       const ct = upstream.headers.get("content-type") || "application/json; charset=utf-8";
       res.writeHead(upstream.status, {
@@ -278,7 +292,7 @@ const server = http.createServer(async (req, res) => {
       const status = err?.status === 413 ? 413 : 502;
       const msg =
         status === 413
-          ? "Request body exceeds the 48 KiB free router limit."
+          ? "Request body exceeds the 96 KiB free router limit."
           : "The free model router could not reach Otari. Try again or add your own key in AI model settings.";
       if (!res.headersSent) sendText(res, req, status, msg);
       else res.end();

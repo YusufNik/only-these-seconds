@@ -219,10 +219,27 @@ async function runCheck(target, opts) {
     );
   }
 
-  // WW-08: Honest llm_router
+  // WW-08: Honest llm_router (MVP Profile 0.3 §4)
   const router = manifest.llm_router || {};
   if (router.publisher_funded === true && router.mock === false) {
-    add("WW-08", "warn", "Honest llm_router declaration", "publisher_funded=true with mock=false requires a genuine live funded model endpoint (never a scripted responder).");
+    const baseStr = typeof router.base_url === "string" ? router.base_url.trim().replace(/\/$/, "") : "";
+    const byokStr = typeof router.byok_router === "string" ? router.byok_router.trim().replace(/\/$/, "") : "";
+    let baseUrl = null;
+    let byokUrl = null;
+    try { baseUrl = new URL(baseStr); } catch { /* handled below */ }
+    try { byokUrl = new URL(byokStr); } catch { /* handled below */ }
+    const directKeyHosts = new Set(["api.otari.ai", "eu.api.otari.ai", "openrouter.ai", "api.openai.com", "api.anthropic.com"]);
+    if (!baseUrl || !byokUrl) {
+      add("WW-08", "fail", "Honest llm_router declaration", "publisher_funded=true with mock=false must declare valid base_url and distinct byok_router URLs.");
+    } else if (baseStr === byokStr) {
+      add("WW-08", "fail", "Honest llm_router declaration", "publisher_funded=true requires byok_router to differ from base_url so visitor keys are never sent to the site proxy.");
+    } else if (directKeyHosts.has(baseUrl.hostname)) {
+      add("WW-08", "fail", "Honest llm_router declaration", `publisher_funded=true points base_url at key-requiring provider ${baseUrl.hostname} instead of a publisher-run proxy.`);
+    } else if (/\/mock\b/i.test(baseUrl.pathname)) {
+      add("WW-08", "fail", "Honest llm_router declaration", "publisher_funded=true with mock=false points at a mock path.");
+    } else {
+      add("WW-08", "pass", "Honest llm_router declaration", `publisher_funded=true with distinct HTTPS proxy (${baseUrl.origin}) and separate byok_router (${byokUrl.origin}).`);
+    }
   } else {
     add("WW-08", "pass", "Honest llm_router declaration", `llm_router verified (mock=${Boolean(router.mock)}, publisher_funded=${Boolean(router.publisher_funded)}).`);
   }
