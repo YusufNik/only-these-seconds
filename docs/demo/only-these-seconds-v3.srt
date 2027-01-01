@@ -1,0 +1,51 @@
+1
+00:00:00,350 --> 00:00:06,293
+“My brother-in-law Tom nearly lost his flat that March, and quietly borrowed
+rent money from the parish fund.”
+
+2
+00:00:06,643 --> 00:00:10,850
+She said yes to the interview — never to that sentence in a trailer.
+
+3
+00:00:11,300 --> 00:00:22,638
+Her tape stays local. After consent, pulling Sentence 3 cuts both edits at
+once.
+
+4
+00:00:23,083 --> 00:00:29,140
+Adaptive Repair restores the trailer to 11.04 s. Listen to the rebuilt audio.
+
+5
+00:00:29,483 --> 00:00:35,926
+“So neighbors had warm bread.” [8 ms cut] “We baked forty sourdough loaves
+that Sunday and handed every single one across the counter.”
+
+6
+00:00:36,276 --> 00:00:41,222
+Not muted — physically removed from the WAV bytes, with 0 hidden tags.
+
+7
+00:00:41,616 --> 00:00:51,452
+Only cleared audio crosses origins. Crash test: save once, then drop the
+reply.
+
+8
+00:00:52,033 --> 00:01:01,406
+After F5 reload, Send stays locked. Signed receipt verified: 1 save · 0
+duplicates.
+
+9
+00:01:02,516 --> 00:01:16,078
+Works on any WAV/MP3 locally (0 uploads) · 3rd origin enforces conflicting
+rules.
+
+10
+00:01:16,666 --> 00:01:25,846
+Drop-in OAW Write Witness (ES module · CLI · GitHub Action) stops double
+writes.
+
+11
+00:01:26,499 --> 00:01:33,897
+Only These Seconds + OAW Write Witness · Apache-2.0 · Your voice. Your
+boundary.
