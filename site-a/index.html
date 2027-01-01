@@ -11,24 +11,35 @@
   <link rel="stylesheet" href="./editorial.css">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./js/vault-page.js"></script>
+  <script type="module" src="./js/editorial-ux.js"></script>
   <script type="module" src="./site.js"></script>
 </head>
 <body>
   <header class="origin-bar">
     <div class="origin-bar-inner">
       <a class="brand" href="#hero-heading">
-        <svg viewBox="0 0 36 24" width="34" height="23" aria-hidden="true"><rect width="36" height="24" rx="7" fill="#112f2d"/><g fill="none" stroke="#c7f2cf" stroke-width="2.6"><circle cx="11" cy="12" r="4.2"/><circle cx="25" cy="12" r="4.2"/></g></svg>
+        <svg viewBox="0 0 36 24" width="34" height="23" aria-hidden="true">
+          <rect width="36" height="24" rx="7" fill="#112f2d"/>
+          <g class="tape-reel" fill="none" stroke="#c7f2cf" stroke-width="2.2">
+            <circle cx="11" cy="12" r="4.4"/>
+            <path d="M11 7.8v2.2M11 14v2.2M6.8 12H9M13 12h2.2" stroke-width="1.5"/>
+          </g>
+          <g class="tape-reel" fill="none" stroke="#c7f2cf" stroke-width="2.2">
+            <circle cx="25" cy="12" r="4.4"/>
+            <path d="M25 7.8v2.2M25 14v2.2M20.8 12H23M27 12h2.2" stroke-width="1.5"/>
+          </g>
+        </svg>
         Only These Seconds
       </a>
       <span class="origin-pill" id="vault-origin-pill">Contributor Vault</span>
       <nav aria-label="Page sections">
-        <a href="#stage-what-i-said">The quote</a>
-        <a href="#stage-publishers">Editors</a>
-        <a href="#stage-delivery">Delivery</a>
+        <a href="#stage-what-i-said">1. Quote</a>
+        <a href="#stage-publishers">2. Editors</a>
+        <a href="#stage-delivery">3. Delivery</a>
         <a href="#assistant">Assistant</a>
       </nav>
-      <a id="switch-to-producer" class="persona-btn" href="https://yusufnik.github.io/only-these-seconds/" target="ots_producer_tab" rel="noopener">Radio Studio ↗</a>
-      <a id="switch-to-syndicate" class="persona-btn" href="https://northquay-podcast.firebaseapp.com/" target="ots_syndicate_tab" rel="noopener">Podcast Syndicate ↗</a>
+      <a id="switch-to-producer" class="persona-btn" href="https://yusufnik.github.io/only-these-seconds/" target="ots_producer_tab" rel="noopener"><span class="persona-dot radio" aria-hidden="true"></span>Radio ↗</a>
+      <a id="switch-to-syndicate" class="persona-btn" href="https://northquay-podcast.firebaseapp.com/" target="ots_syndicate_tab" rel="noopener"><span class="persona-dot podcast" aria-hidden="true"></span>Podcast ↗</a>
     </div>
   </header>
 
@@ -66,7 +77,10 @@
       </div>
 
       <div class="hero-after">
-        <button type="button" class="btn btn-secondary" id="hero-compare-btn">▶ Hear both · 5 seconds</button>
+        <div class="action-row">
+          <button type="button" class="btn btn-secondary" id="hero-compare-btn">▶ Hear both · 5 seconds</button>
+          <span class="kbd-hints" aria-hidden="true"><span><kbd>H</kbd> hear both</span><span><kbd>1</kbd>–<kbd>4</kbd> jump</span></span>
+        </div>
         <details>
           <summary>How the check works</summary>
           <p id="hero-proof-detail">You mark a sentence to keep whole. Before a clip can leave this page, we compare it with your recording. A clip may use the whole sentence or none of it. If any part is missing, the clip is blocked.</p>

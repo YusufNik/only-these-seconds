@@ -2,8 +2,8 @@
   "payload": {
     "schema": "agentguard-attestation/v1",
     "issuer": "OnlyTheseSeconds-SelfAttestation",
-    "issuedAt": "2027-01-01T13:59:06.457Z",
-    "expiresAt": "2027-04-01T13:59:06.457Z",
+    "issuedAt": "2027-01-01T14:38:33.820Z",
+    "expiresAt": "2027-04-01T14:38:33.820Z",
     "subject": {
       "url": "https://northquay-podcast.firebaseapp.com/",
       "brand": "Northquay Podcast Syndicate",
@@ -15,16 +15,16 @@
       "owaspSummary": {}
     }
   },
-  "signature": "ERWwosznAeJcUkq0RJ1F6jbxNrXJsf_igMBjoc30WdiXJyeaOTKTfdtPs3BbDcIfhONZZi_NeYxxiviSc6qjSg",
+  "signature": "i-LNcKvBK3kvqEy8rDjT4yRGmRD2ngrY1PQs-X7mmx_V4HTM1KmlzomovkYOkWXaGGEarReIe5zGwGNZgHRD1Q",
   "publicKeyJwk": {
     "key_ops": [
       "verify"
     ],
     "ext": true,
     "kty": "EC",
-    "x": "GWTbvsb46U8he5Iy3DSEcN8tA61KA4jhY03KYUb0TmE",
-    "y": "n0DJyEGP1Me0CdVyp50h-qE2ny861h1YTomoCyzCpXA",
+    "x": "i6HC8DYzyS1pA9HUEIiVAm9aMik3qIHr4O_KEh_EVEE",
+    "y": "OU6B-_2klJaP56Kp6ovrbxCe6AF0FfowG-3bHRkpxZY",
     "crv": "P-256"
   },
-  "keyId": "946a0dd4f3e24bd0"
+  "keyId": "191e7c2d371a6e1c"
 }
