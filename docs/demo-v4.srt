@@ -1,43 +1,115 @@
 1
 00:00:00,871 --> 00:00:03,166
-Original (2.30 s): “I do NOT support closing our school.”
+“I do not support closing our school.”
 
 2
 00:00:03,787 --> 00:00:05,872
-Radio cut without “not” (2.09 s): “I do support closing our school.”
+“I do support closing our school.”
 
 3
-00:00:06,222 --> 00:00:13,511
-Same voice. Same recording. One missing word flips her vote.
+00:00:06,222 --> 00:00:08,612
+Same voice. Same recording.
 
 4
-00:00:13,633 --> 00:00:22,706
-Underline a sentence: keep these words together, or leave them out.
+00:00:08,612 --> 00:00:09,912
+One missing word,
 
 5
-00:00:23,300 --> 00:00:31,493
-Her browser checks two live publishers: 8s podcast vs 5s radio.
+00:00:09,912 --> 00:00:13,511
+and a parent fighting to save her school sounds ready to close it.
 
 6
-00:00:31,943 --> 00:00:39,124
-Radio edit drops “not” — blocked locally before any audio leaves.
+00:00:13,783 --> 00:00:18,793
+I built Only These Seconds so she can underline a sentence and say:
 
 7
-00:00:39,766 --> 00:00:48,021
-Live Cutline sees timings only (0 words, 0 audio) · trims 3.90 s of pauses.
+00:00:18,793 --> 00:00:22,703
+“Keep these words together, or leave them out.”
 
 8
-00:00:50,116 --> 00:00:54,216
-4.10 s pause trim: “I do not support closing our school. Keep it open.”
+00:00:23,300 --> 00:00:24,960
+She wants her neighbors to hear her.
 
 9
-00:00:54,900 --> 00:01:00,832
-Approved in Harborlight’s window · Saved once, then the reply drops.
+00:00:24,960 --> 00:00:26,890
+Her browser asks both editors.
 
 10
-00:01:03,583 --> 00:01:12,164
-F5 reload: Send stays locked · Signed receipt verified: 1 copy, 0 duplicates.
+00:00:26,890 --> 00:00:29,110
+The podcast wants eight seconds.
 
 11
-00:01:13,050 --> 00:01:18,890
-Her original stays with her. Only These Seconds.
+00:00:29,110 --> 00:00:31,490
+The radio station has room for five.
+
+12
+00:00:32,093 --> 00:00:33,983
+The radio edit drops that word.
+
+13
+00:00:33,983 --> 00:00:37,143
+Her browser blocks it before the station gets a copy.
+
+14
+00:00:37,143 --> 00:00:39,123
+Could we cut the pauses instead?
+
+15
+00:00:39,846 --> 00:00:43,116
+With her permission, another website sees just the timings —
+
+16
+00:00:43,116 --> 00:00:45,196
+zero words, zero audio.
+
+17
+00:00:45,196 --> 00:00:47,246
+It finds enough space without touching a word.
+
+18
+00:00:47,246 --> 00:00:48,021
+Listen.
+
+19
+00:00:50,116 --> 00:00:52,566
+“I do not support closing our school.”
+
+20
+00:00:52,566 --> 00:00:54,216
+“Keep it open.”
+
+21
+00:00:55,120 --> 00:00:57,810
+She approves the clip in Harborlight’s window.
+
+22
+00:00:57,810 --> 00:01:00,830
+The station saves it, but the reply gets lost.
+
+23
+00:01:03,663 --> 00:01:06,173
+Reload the page, and Send stays locked.
+
+24
+00:01:06,173 --> 00:01:08,863
+One check verifies what Harborlight saved:
+
+25
+00:01:08,863 --> 00:01:12,163
+one copy, signed, exactly what she approved.
+
+26
+00:01:13,050 --> 00:01:14,590
+Her original stays with her.
+
+27
+00:01:14,590 --> 00:01:16,290
+She wanted to save her school.
+
+28
+00:01:16,290 --> 00:01:17,700
+That’s what her neighbors hear.
+
+29
+00:01:17,700 --> 00:01:18,890
+Only These Seconds.
