@@ -43,7 +43,7 @@
           ]
         },
         {
-          "source": "**/*.html",
+          "source": "{/,/witness-lab/,**/*.html}",
           "headers": [
             { "key": "Cache-Control", "value": "no-cache" }
           ]
@@ -107,7 +107,7 @@
           ]
         },
         {
-          "source": "**/*.html",
+          "source": "{/,/witness-lab/,**/*.html}",
           "headers": [
             { "key": "Cache-Control", "value": "no-cache" }
           ]
