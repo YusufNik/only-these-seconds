@@ -78,7 +78,7 @@ export class StudioPage {
     if (typeof document === "undefined") return;
     const originPill = document.querySelector("#studio-origin-pill");
     if (originPill) {
-      originPill.textContent = window.location.origin;
+      originPill.title = window.location.origin;
     }
     const narratorLink = document.querySelector("#switch-to-narrator");
     if (narratorLink) {
@@ -113,6 +113,7 @@ export class StudioPage {
       void this.refreshAcceptedLedger();
     });
 
+    document.querySelector("#studio-rev-pill").textContent = `Revision ${STUDIO_CATALOG.revision}`;
     this.renderEdls();
     this.renderStateVersion();
     void this.refreshAcceptedLedger();
@@ -174,7 +175,7 @@ export class StudioPage {
       maxDurationSec: cut.maxDurationSec,
       slotCompliantBeforeWithdrawal: origSec >= cut.minDurationSec && origSec <= cut.maxDurationSec,
       stateVersion: this.stateVersion,
-      message: `Selected ${cut.cutId} (${origSec}s across ${cut.clips.length} clip(s); broadcast slot requires ${cut.minDurationSec}–${cut.maxDurationSec}s).`,
+      message: `${cut.title} runs for ${origSec.toFixed(2)} s. The slot allows ${cut.minDurationSec}–${cut.maxDurationSec} s.`,
     };
   }
 
@@ -194,7 +195,7 @@ export class StudioPage {
       return {
         ok: false,
         field: "producerNote",
-        reason: "Producer compliance note must be between 3 and 240 characters.",
+        reason: "Enter a producer’s note of 3 to 240 characters.",
       };
     }
     if (!Number.isInteger(args.expectedVersion) || args.expectedVersion !== this.stateVersion) {
@@ -231,14 +232,14 @@ export class StudioPage {
     if (typeof document !== "undefined") {
       this.renderStateVersion();
       this.setFeedback(
-        `Recorded studio compliance ${record.signOffId} for ${record.editionId} (Rev ${record.revision}): "${record.producerNote}".`,
+        `Sign-off recorded for revision ${record.revision}. “${record.producerNote}”`,
         "ok",
       );
     }
     return {
       ok: true,
       ...record,
-      message: `Recorded compliance sign-off ${record.signOffId} at Revision ${record.revision}.`,
+      message: `Sign-off recorded for revision ${record.revision}. “${record.producerNote}”`,
     };
   }
 
@@ -260,7 +261,7 @@ export class StudioPage {
 
   renderStateVersion() {
     const el = document.querySelector("#studio-state-version");
-    if (el) el.textContent = `State v${this.stateVersion}`;
+    if (el) el.textContent = `Version ${this.stateVersion}`;
   }
 
   setFeedback(text, kind = "") {
@@ -280,28 +281,25 @@ export class StudioPage {
       card.className = `cut-card${cut.cutId === this.selectedCutId ? " selected" : ""}`;
 
       const head = document.createElement("div");
-      head.style.display = "flex";
-      head.style.justifyContent = "space-between";
-      head.style.gap = "8px";
-      head.style.alignItems = "baseline";
+      head.className = "cut-head";
       const h3 = document.createElement("h3");
-      h3.textContent = cut.title;
+      h3.textContent = cut.cutId === "promo_teaser" ? "Season 4 Promo Trailer" : "Documentary Feature";
       const tag = document.createElement("span");
       tag.className = cut.cutId === "promo_teaser" ? "pill pill-amber" : "pill";
-      tag.textContent = cut.purpose;
+      tag.textContent = `${cut.minDurationSec}–${cut.maxDurationSec} s slot`;
       head.append(h3, tag);
 
       const meta = document.createElement("div");
       meta.className = "cut-meta";
       const totalSamples = cut.clips.reduce((s, c) => s + (c.endSample - c.startSample), 0);
       const durSec = (totalSamples / cut.sampleRate).toFixed(2);
-      meta.textContent = `${cut.broadcastSlot} · ${durSec}s · Slot ${cut.minDurationSec}–${cut.maxDurationSec}s · Rev ${cut.revision}`;
+      meta.textContent = `${cut.broadcastSlot} · ${durSec} s`;
 
       const table = document.createElement("table");
       table.className = "clip-table";
       const thead = document.createElement("thead");
       const thr = document.createElement("tr");
-      for (const label of ["Clip", "Source Seconds", "48 kHz Samples"]) {
+      for (const label of ["Clip", "From tape", "Length"]) {
         const th = document.createElement("th");
         th.textContent = label;
         thr.append(th);
@@ -311,13 +309,18 @@ export class StudioPage {
       for (const clip of cut.clips) {
         const tr = document.createElement("tr");
         const td1 = document.createElement("td");
-        td1.textContent = clip.label;
+        td1.textContent = {
+          doc_full_interview: "Full interview",
+          teaser_hook_mid: "Sentence 3",
+          teaser_close_loaves: "Sentence 5",
+        }[clip.clipId] ?? clip.label;
         const td2 = document.createElement("td");
         td2.className = "mono";
         td2.textContent = `${(clip.startSample / cut.sampleRate).toFixed(2)}s – ${(clip.endSample / cut.sampleRate).toFixed(2)}s`;
         const td3 = document.createElement("td");
         td3.className = "mono";
-        td3.textContent = `[${clip.startSample.toLocaleString()}, ${clip.endSample.toLocaleString()})`;
+        td3.textContent = `${((clip.endSample - clip.startSample) / cut.sampleRate).toFixed(2)} s`;
+        td2.title = `Samples ${clip.startSample.toLocaleString()} to ${clip.endSample.toLocaleString()} (exclusive)`;
         tr.append(td1, td2, td3);
         tbody.append(tr);
       }
@@ -326,10 +329,8 @@ export class StudioPage {
       card.append(head, meta, table);
       if (cut.producerNote) {
         const note = document.createElement("p");
-        note.style.margin = "8px 0 0";
-        note.style.fontSize = "0.82rem";
-        note.style.color = "var(--amber)";
-        note.textContent = `Producer note: ${cut.producerNote}`;
+        note.className = "cut-note";
+        note.textContent = "This trailer opens with Sentence 3 from the documentary.";
         card.append(note);
       }
       list.append(card);
@@ -356,7 +357,7 @@ export class StudioPage {
     if (!stats.records.length) {
       const p = document.createElement("p");
       p.className = "status-banner";
-      p.textContent = "No cleared narrator packages committed yet. Withdraw Cue 3 on Origin A (Narrator Vault) and deliver the cleared package to see verified WAV cuts and ECDSA P-256 receipts here.";
+      p.textContent = "No editions saved yet. Send a cleared edit from the Narrator Vault, approve it here, then refresh the ledger to listen.";
       container.append(p);
       return;
     }
@@ -366,38 +367,28 @@ export class StudioPage {
       box.className = "accepted-item";
 
       const top = document.createElement("div");
-      top.style.display = "flex";
-      top.style.flexWrap = "wrap";
-      top.style.justifyContent = "space-between";
-      top.style.gap = "8px";
+      top.className = "cut-head";
       const title = document.createElement("strong");
-      title.textContent = `Edition ${rec.payload?.editionId || rec.resource} · Owner v${rec.resultVersion}`;
+      title.textContent = `Mill Street Bakery · Edition ${rec.resultVersion}`;
       const badge = document.createElement("span");
       badge.className = "pill pill-emerald";
-      badge.textContent = `Mutation #${rec.mutationCount} · P-256 Signed`;
+      badge.textContent = "Signed receipt";
       top.append(title, badge);
 
       const meta = document.createElement("p");
-      meta.className = "mono";
-      meta.style.fontSize = "0.77rem";
-      meta.style.margin = "6px 0";
-      meta.style.color = "var(--muted)";
+      meta.className = "cut-meta";
       const cutCount = Array.isArray(rec.payload?.cuts) ? rec.payload.cuts.length : 0;
-      meta.textContent = `Intent ${rec.intentId.slice(0, 12)}… · ${cutCount} cleared cut(s) · Excised ${(rec.payload?.totalExcisedSamples || 0).toLocaleString()} forbidden samples · Forbidden surviving: 0 · Key ${stats.keyThumbprint.slice(0, 12)}…`;
+      meta.textContent = `${cutCount} cleared ${cutCount === 1 ? "edit" : "edits"} · ${((rec.payload?.totalExcisedSamples || 0) / STUDIO_CATALOG.sampleRate).toFixed(2)} s removed`;
       box.append(top, meta);
 
       const media = mediaByIntent.get(rec.intentId);
       if (media && Array.isArray(media.cuts)) {
         for (const cut of media.cuts) {
           const cutRow = document.createElement("div");
-          cutRow.style.marginTop = "8px";
-          cutRow.style.paddingTop = "8px";
-          cutRow.style.borderTop = "1px dashed #b9dfcd";
+          cutRow.className = "accepted-cut";
 
-          const cutLabel = document.createElement("div");
-          cutLabel.style.fontSize = "0.84rem";
-          cutLabel.style.fontWeight = "600";
-          cutLabel.textContent = `${cut.title} (${cut.outputDurationSec}s · WAV SHA-256 ${cut.wavSha256.slice(0, 14)}… · 0 metadata chunks)`;
+          const cutLabel = document.createElement("h3");
+          cutLabel.textContent = `${cut.title} · ${cut.outputDurationSec} s`;
           cutRow.append(cutLabel);
 
           if (cut.wavBytes) {
@@ -406,6 +397,7 @@ export class StudioPage {
             this.audioUrls.push(url);
             const audio = document.createElement("audio");
             audio.controls = true;
+            audio.setAttribute("aria-label", cut.title);
             audio.src = url;
             cutRow.append(audio);
           }
@@ -414,7 +406,11 @@ export class StudioPage {
             const pre = document.createElement("pre");
             pre.className = "vtt-pre";
             pre.textContent = cut.vttText;
-            cutRow.append(pre);
+            const details = document.createElement("details");
+            const label = document.createElement("summary");
+            label.textContent = "View timed captions";
+            details.append(label, pre);
+            cutRow.append(details);
           }
           box.append(cutRow);
         }

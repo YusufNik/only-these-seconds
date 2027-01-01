@@ -6,12 +6,12 @@ import { StudioApp } from "./js/studio-page.js";
 import { installCustomsGuard } from "./customs/guard.js";
 
 export class StudioAssistantMount {
-  static GREETING = "I can show Harborlight Studio's exact 48 kHz clip placements and release terms for the Mill Street 1998 documentary and trailer, check broadcast slot rules, and record studio compliance sign-off after you confirm.";
+  static GREETING = "I can show you which clips the studio uses, check the timing and explain the release terms. I’ll ask before recording a sign-off.";
 
   static DIALOGS = {
     record_studio_acceptance: {
       title: "Record studio broadcast compliance sign-off?",
-      sentence: "Harborlight Studio will record this compliance sign-off in its local studio log for the edition below.",
+      sentence: "Harborlight Studio will add your note to this edition’s sign-off log for the current session.",
       confirm: "Record compliance sign-off",
       decline: "Don't record",
     },
@@ -41,7 +41,7 @@ export class StudioAssistantMount {
       const needsKey = StudioAssistantMount.needsKey(booted.engine);
       if (status) {
         status.textContent = needsKey
-          ? "Studio Assistant ready (BYOK: add an Otari or OpenRouter key in AI model settings below, or use the zero-key Studio Desk controls above)."
+          ? "Choose a connection in AI model settings to send a message. The studio desk works without a key."
           : "Studio Assistant connected and protected by self-hosted Agent Customs.";
       }
       if (!needsKey) {

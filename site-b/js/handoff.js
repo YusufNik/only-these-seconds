@@ -58,7 +58,7 @@ const confirmBtn = document.querySelector("#handoff-confirm-btn");
 const declineBtn = document.querySelector("#handoff-decline-btn");
 const statusEl = document.querySelector("#handoff-status");
 
-if (originPill) originPill.textContent = window.location.origin;
+if (originPill) originPill.title = window.location.origin;
 
 let activePort = null;
 let activeChallenge = null;
@@ -70,32 +70,25 @@ function showStatus(text, kind = "") {
   statusEl.hidden = false;
   statusEl.textContent = text;
   statusEl.className = `status-banner${kind ? ` ${kind}` : ""}`;
+  statusEl.scrollIntoView({ block: "nearest" });
 }
 
 function addLine(parent, label, value, mono = false) {
   const row = document.createElement("div");
-  row.style.display = "flex";
-  row.style.justifyContent = "space-between";
-  row.style.gap = "12px";
-  row.style.padding = "6px 0";
-  row.style.borderBottom = "1px solid var(--line)";
+  row.className = "handoff-line";
   const k = document.createElement("span");
-  k.style.color = "var(--muted)";
-  k.style.fontSize = "0.86rem";
   k.textContent = label;
   const v = document.createElement("strong");
   if (mono) v.className = "mono";
-  v.style.fontSize = "0.86rem";
-  v.style.textAlign = "right";
   v.textContent = String(value);
   row.append(k, v);
   parent.append(row);
 }
 
 async function handleReconcile(envelope) {
-  eyebrowEl.textContent = "Read-Only First-Party Status Reconciliation";
-  titleEl.textContent = "Checking Harborlight Studio's First-Party IndexedDB…";
-  subtitleEl.textContent = "This lookup performs ZERO writes and returns the signed ECDSA P-256 receipt if the edition was already committed.";
+  eyebrowEl.textContent = "Delivery status";
+  titleEl.textContent = "Checking the studio ledger…";
+  subtitleEl.textContent = "We’re looking for the signed receipt. Checking the ledger can’t save another copy.";
   bodyEl.replaceChildren();
 
   const res = await ledger.lookup({
@@ -106,26 +99,20 @@ async function handleReconcile(envelope) {
 
   const card = document.createElement("div");
   card.className = "cut-card";
-  addLine(card, "Caller Origin Verified", expectedCaller, true);
-  addLine(card, "Intent ID", envelope.intentId, true);
-  addLine(card, "Studio Lookup Result", res.found ? `FOUND (${res.status.toUpperCase()})` : "NOT FOUND", true);
-  addLine(card, "Total Owner Mutations in Origin B", stats.mutationCount, true);
-  addLine(card, "Total Saved Editions in Origin B", stats.records.length, true);
-  if (res.found && res.receipt) {
-    addLine(card, "Committed Owner Version", `v${res.receipt.resultVersion}`, true);
-    addLine(card, "Owner P-256 Key Thumbprint", `${res.receipt.keyThumbprint.slice(0, 20)}…`, true);
-  }
+  addLine(card, "Verified sender", expectedCaller, true);
+  addLine(card, "Delivery", res.found ? (res.status === "committed" ? "Saved" : "Declined") : "No receipt yet");
+  addLine(card, "Saved editions", stats.records.length);
+  addLine(card, "Duplicates", Math.max(0, stats.mutationCount - stats.records.length));
   bodyEl.append(card);
 
   titleEl.textContent = res.found
-    ? "Edition Already Committed — Returning Signed Proof"
-    : "No Committed Edition Found for This Intent";
+    ? (res.status === "committed" ? "Already saved" : "Delivery declined")
+    : "No matching edition found";
 
   showStatus(
-    res.found
-      ? `Verified in Origin B first-party IndexedDB: 1 saved edition, ${stats.mutationCount} total mutation(s), 0 duplicate writes. Returning ECDSA P-256 receipt to Origin A…`
-      : "No matching record exists in Harborlight Studio's IndexedDB. Caller remains safely locked until reconciled or closed.",
-    res.found ? "ok" : "err",
+    res.found ? "Returning the signed receipt to the Narrator Vault."
+      : "Send stays locked until the studio can confirm what happened.",
+    res.found ? "ok" : "warn",
   );
 
   activePort.postMessage({
@@ -144,9 +131,9 @@ async function handleReconcile(envelope) {
 }
 
 async function handleCommitReview(envelope) {
-  eyebrowEl.textContent = "Top-Level Owner Confirmation · Origin B";
-  titleEl.textContent = "Review Cleared Narrator Cuts Before Saving";
-  subtitleEl.textContent = `Received from ${expectedCaller}. Harborlight Studio independently verifies every WAV and WebVTT SHA-256 digest before accepting.`;
+  eyebrowEl.textContent = "Studio confirmation · Origin B";
+  titleEl.textContent = "Review the cleared audio";
+  subtitleEl.textContent = "Check the edits and credit before saving this edition in Harborlight Radio’s ledger.";
   bodyEl.replaceChildren();
 
   const { intentId, idempotencyKey, payloadDigest, resource, expectedVersion, publicPayload, mediaCuts } = envelope;
@@ -154,7 +141,7 @@ async function handleCommitReview(envelope) {
   // Verify payloadDigest matches canonical publicPayload independently on Origin B.
   const computedArgsDigest = await domainHash("args/v1", [publicPayload]);
   if (computedArgsDigest !== payloadDigest) {
-    showStatus("Digest mismatch: received public payload does not match committed args/v1 digest. Refused fail-closed.", "err");
+    showStatus("The delivery details changed in transit. Nothing was saved.", "err");
     activePort.postMessage({
       protocol: HANDOFF_PROTOCOL,
       challenge: activeChallenge,
@@ -174,7 +161,7 @@ async function handleCommitReview(envelope) {
   for (const cutMeta of publicPayload.cuts || []) {
     const media = (mediaCuts || []).find((m) => m.cutId === cutMeta.cutId);
     if (!media || !media.wavBytes) {
-      showStatus(`Missing cleared WAV buffer for cut "${cutMeta.cutId}". Refused fail-closed.`, "err");
+      showStatus("An audio file is missing. Nothing was saved.", "err");
       activePort.postMessage({
         protocol: HANDOFF_PROTOCOL,
         challenge: activeChallenge,
@@ -188,7 +175,7 @@ async function handleCommitReview(envelope) {
     const actualWavHash = await sha256HexBytes(wavBytes);
     const actualVttHash = await sha256HexBytes(media.vttText || "");
     if (actualWavHash !== cutMeta.wavSha256 || actualVttHash !== cutMeta.vttSha256) {
-      showStatus(`Byte integrity failure on "${cutMeta.cutId}": SHA-256 mismatch! Refused fail-closed.`, "err");
+      showStatus("The audio or captions have changed. Nothing was saved.", "err");
       activePort.postMessage({
         protocol: HANDOFF_PROTOCOL,
         challenge: activeChallenge,
@@ -201,7 +188,7 @@ async function handleCommitReview(envelope) {
     // Check that zero private archive handle leaked into WAV bytes.
     const decoder = new TextDecoder("latin1");
     if (decoder.decode(wavBytes.subarray(0, Math.min(wavBytes.length, 4096))).includes("NR-4412")) {
-      showStatus("Privacy violation: private archive metadata detected in WAV header. Refused fail-closed.", "err");
+      showStatus("The file contains a private archive ID. Nothing was saved.", "err");
       activePort.postMessage({
         protocol: HANDOFF_PROTOCOL,
         challenge: activeChallenge,
@@ -231,31 +218,31 @@ async function handleCommitReview(envelope) {
 
   const summaryCard = document.createElement("div");
   summaryCard.className = "cut-card";
-  addLine(summaryCard, "Verified Caller Origin", expectedCaller, true);
-  addLine(summaryCard, "Studio Edition & Terms", `${publicPayload.editionId} (${STUDIO_CATALOG.termsVersion})`, true);
-  addLine(summaryCard, "Expected / Current Owner Version", `v${expectedVersion} / v${currentOwnerVersion}`, true);
-  addLine(summaryCard, "Forbidden Samples Excised", `${(publicPayload.totalExcisedSamples || 0).toLocaleString()} samples (0 surviving)`, true);
-  addLine(summaryCard, "Private Narrator Data Received", "0 bytes (no master WAV, no archive ID, no rationale)", true);
-  addLine(summaryCard, "Attribution Grant", publicPayload.attribution || STUDIO_CATALOG.attributionRequired);
+  addLine(summaryCard, "Verified sender", expectedCaller);
+  addLine(summaryCard, "Credit", publicPayload.attribution || STUDIO_CATALOG.attributionRequired);
+  addLine(summaryCard, "Audio removed", `${((publicPayload.totalExcisedSamples || 0) / STUDIO_CATALOG.sampleRate).toFixed(2)} s across these edits`);
+  if (expectedVersion !== currentOwnerVersion) {
+    addLine(summaryCard, "Version changed", "Check the studio ledger before saving.");
+  }
   bodyEl.append(summaryCard);
 
   for (const cut of verifiedMedia) {
     const cCard = document.createElement("div");
     cCard.className = "accepted-item";
     const h3 = document.createElement("h3");
-    h3.textContent = `${cut.title} — ${cut.outputDurationSec}s (SHA-256 Verified)`;
-    const hashP = document.createElement("p");
-    hashP.className = "mono";
-    hashP.style.fontSize = "0.76rem";
-    hashP.style.margin = "4px 0 6px";
-    hashP.textContent = `WAV: ${cut.wavSha256.slice(0, 20)}… · VTT: ${cut.vttSha256.slice(0, 20)}… · RIFF metadata chunks: 0`;
+    h3.textContent = `${cut.title} · ${cut.outputDurationSec} s`;
     const audio = document.createElement("audio");
     audio.controls = true;
+    audio.setAttribute("aria-label", cut.title);
     audio.src = URL.createObjectURL(new Blob([cut.wavBytes], { type: "audio/wav" }));
     const pre = document.createElement("pre");
     pre.className = "vtt-pre";
     pre.textContent = cut.vttText;
-    cCard.append(h3, hashP, audio, pre);
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Audio and captions verified · View captions";
+    details.append(summary, pre);
+    cCard.append(h3, audio, details);
     bodyEl.append(cCard);
   }
 
@@ -270,7 +257,7 @@ async function handleCommitReview(envelope) {
   };
   faultBox.hidden = false;
   actionsBar.hidden = false;
-  confirmBtn.focus();
+  confirmBtn.focus({ preventScroll: true });
 }
 
 confirmBtn?.addEventListener("click", async () => {
@@ -301,8 +288,8 @@ confirmBtn?.addEventListener("click", async () => {
     done = true;
     showStatus(
       res.status === "committed"
-        ? `Committed to Origin B first-party IndexedDB (Owner v${res.receipt.resultVersion}, Mutation #${res.mutationCount}). Returning ECDSA P-256 receipt to Origin A…`
-        : `Studio refused commit (${res.code}): ${res.reason}`,
+        ? "Edition saved. Returning the signed receipt to the Narrator Vault."
+        : "The studio declined this save. Check the current edition in the studio ledger.",
       res.status === "committed" ? "ok" : "err",
     );
     activePort.postMessage({
@@ -321,10 +308,9 @@ confirmBtn?.addEventListener("click", async () => {
         cuts: verifiedMedia,
       });
       done = true;
-      const stats = await ledger.getStats();
       showStatus(
-        `FAULT INJECTED: Harborlight Studio COMMITTED durably to Origin B IndexedDB (Owner Mutations = ${stats.mutationCount}, Saved Editions = ${stats.records.length}), and intentionally WITHHELD the reply back to Origin A! Now reload Origin A and click "Check Studio Status (Reconcile)".`,
-        "err",
+        "Saved once. Reply withheld for this test. Reload the Narrator Vault and choose “Check studio status”.",
+        "warn",
       );
       activePort.postMessage({
         protocol: HANDOFF_PROTOCOL,
@@ -333,7 +319,7 @@ confirmBtn?.addEventListener("click", async () => {
       });
       return;
     }
-    showStatus(`Studio commit error: ${error.message}`, "err");
+    showStatus("We couldn’t confirm the save. Check studio status in the Narrator Vault.", "err");
     activePort.postMessage({
       protocol: HANDOFF_PROTOCOL,
       challenge: activeChallenge,
@@ -354,7 +340,7 @@ declineBtn?.addEventListener("click", async () => {
     idempotencyKey: activeSession.idempotencyKey,
     reason: "Producer declined cleared edition in top-level Studio window and requested a recut.",
   });
-  showStatus("Declined by producer. Zero editions committed; recut refusal sent back to Narrator Vault.", "err");
+  showStatus("Edition declined. We’ve asked the narrator for a new cut.", "err");
   activePort.postMessage({
     protocol: HANDOFF_PROTOCOL,
     challenge: activeChallenge,
@@ -389,7 +375,7 @@ window.addEventListener("message", (event) => {
 if (window.opener) {
   window.opener.postMessage({ protocol: HANDOFF_PROTOCOL, type: "studio_ready" }, expectedCaller);
 } else {
-  titleEl.textContent = "Opened Directly Without Narrator Vault Opener";
-  subtitleEl.textContent = "This confirmation window must be launched from Only These Seconds (Origin A) via an authenticated MessageChannel handoff.";
-  showStatus("Fail-closed: no authenticated opener window detected. Return to the Producer Studio Desk.", "err");
+  titleEl.textContent = "No delivery to review";
+  subtitleEl.textContent = "Start in the Narrator Vault and choose “Send to studio” to review your edits here.";
+  showStatus("This window has no verified sender. Nothing was received or saved.", "warn");
 }

@@ -3,132 +3,125 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Harborlight Community Radio Studio — Producer Cut Desk</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%238c5200'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fbf8f3' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23fbf8f3'/%3E%3C/svg%3E">
-  <meta name="description" content="Independent community radio producer origin publishing verifiable 48 kHz oral-history edit decision lists, broadcast release terms, and idempotent acceptance receipts.">
+  <title>Harborlight Radio — Season 4 Cut Desk</title>
+  <meta name="description" content="See which seconds Harborlight Radio uses, check the broadcast schedule and listen to the edits approved by the narrator.">
+  <meta name="theme-color" content="#142029">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142029'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffc267' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffc267'/%3E%3C/svg%3E">
   <link rel="agent-manifest" href="./agent-manifest.json">
+  <link rel="stylesheet" href="./editorial.css">
   <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/tour.js"></script>
   <script type="module" src="./js/studio-page.js"></script>
   <script type="module" src="./site.js"></script>
 </head>
 <body>
   <header class="origin-bar">
     <div class="origin-bar-inner">
-      <div class="brand-lockup">
-        <span class="studio-badge">Origin B · Studio</span>
-        <p class="brand-title">Harborlight Community Radio</p>
-        <span class="origin-pill" id="studio-origin-pill">origin loading…</span>
-      </div>
-      <nav class="persona-switch" aria-label="Switch persona across origins">
-        <a id="switch-to-narrator" class="persona-btn" href="https://only-these-seconds.web.app/">Narrator Vault (Origin A)</a>
-        <span class="persona-btn active" aria-current="page">Producer Studio (Origin B)</span>
+      <a class="brand" href="#studio-hero-heading">
+        <svg viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <circle cx="18" cy="14" r="3" fill="currentColor"/>
+          <path d="M12 8a8.5 8.5 0 0 0 0 12M24 8a8.5 8.5 0 0 1 0 12M8 4a14 14 0 0 0 0 20M28 4a14 14 0 0 1 0 20M18 17l-6 15m6-15 6 15m-10-5h8"/>
+        </svg>
+        Harborlight Radio
+      </a>
+      <span class="origin-pill" id="studio-origin-pill">Origin B</span>
+      <nav aria-label="Studio desk">
+        <a href="#edits">Edit Lists</a>
+        <a href="#ledger">Studio Ledger</a>
+        <a href="#sign-off">Sign-off</a>
+        <a href="#assistant">AI Assistant</a>
       </nav>
+      <button type="button" class="tour-button" id="open-tour-btn" data-open-tour aria-haspopup="dialog" aria-controls="tour-dialog"><span aria-hidden="true">▶</span> 2-min tour</button>
+      <a id="switch-to-narrator" class="persona-btn" href="https://only-these-seconds.web.app/">← Narrator Vault <span>(Origin A)</span></a>
     </div>
   </header>
 
   <main class="studio-main">
-    <section class="hero-card" aria-labelledby="studio-hero-heading">
-      <div>
-        <p class="eyebrow">Independent Producer Origin · Open Agentic Web MVP 0.3</p>
-        <h1 id="studio-hero-heading">Season 4 Broadcast Cut Desk &amp; Idempotent Edition Ledger</h1>
-        <p class="lead">
-          Harborlight Studio publishes its exact <strong>48 kHz edit decision lists (EDLs)</strong> and broadcast slot rules
-          as read-only cross-origin bridge capabilities so narrators can audit every derivative clip placement before release.
-        </p>
-        <p class="lead">
-          When a narrator submits cleared WAV and WebVTT files through our top-level confirmation window, this origin
-          independently recomputes SHA-256 digests and commits <strong>at most once</strong> into first-party IndexedDB.
-        </p>
+    <section class="hero" aria-labelledby="studio-hero-heading">
+      <div class="wrap hero-grid">
+        <div class="story">
+          <p class="eyebrow">Independent community radio · Origin B</p>
+          <h1 id="studio-hero-heading">Harborlight Radio <em>Season 4 Cut Desk</em></h1>
+          <p class="lead">An independent studio website. We publish our exact edit lists so narrators can verify how their voice is used — and we save cleared audio at most once into our studio ledger.</p>
+          <div class="action-row">
+            <a class="btn" href="#edits">Explore the edits <span aria-hidden="true">↓</span></a>
+            <a class="btn ghost" href="#ledger">Hear approved cuts</a>
+          </div>
+        </div>
+        <aside class="glass schedule" aria-label="Broadcast schedule">
+          <p class="eyebrow">Harborlight Voices · Episode 07</p>
+          <h2>Mill Street Bakery · 1998 Flood Tape</h2>
+          <div class="dial">
+            <div class="airtime"><span>Sunday feature</span> <strong>19:00</strong></div>
+            <div class="scale" aria-hidden="true"><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span></div>
+          </div>
+          <div class="airtime"><span>Weekday trailer</span><strong>08:30 &amp; 17:30</strong></div>
+        </aside>
       </div>
-      <aside class="boundary-box" aria-label="Cross-origin privacy boundary">
-        <h3>What this Studio origin NEVER sees</h3>
-        <ul>
-          <li>Raw unredacted 48 kHz master recording</li>
-          <li>Withdrawn sentences or muted-over audio tracks</li>
-          <li>Narrator legal identity handle or private embargo memo</li>
-          <li>Caller's BYOK API key or private browser <code>sly_data</code></li>
-        </ul>
-      </aside>
     </section>
 
-    <section class="grid-two" aria-label="Edit decision lists and studio ledger">
-      <article class="panel" aria-labelledby="edl-heading">
+    <div class="wrap section desk">
+      <section id="edits" aria-labelledby="edl-heading">
         <div class="panel-head">
-          <div>
-            <h2 id="edl-heading">Published 48 kHz Edit Decision Lists</h2>
-            <p class="lead" style="margin:0;font-size:0.86rem;">Shared via read-only bridge actions <code>get_cut_plan</code> &amp; <code>get_release_terms</code>.</p>
-          </div>
-          <span class="pill pill-amber" id="studio-rev-pill">Revision 4 · HL-TERMS-2026-v4</span>
+          <h2 id="edl-heading">Published edit lists</h2>
+          <span class="pill pill-amber" id="studio-rev-pill">Revision 4</span>
         </div>
+        <p class="lead">These are the exact moments we chose from Maren’s interview, before any privacy edits.</p>
         <div id="edl-list"></div>
-      </article>
+      </section>
 
-      <article class="panel" aria-labelledby="ledger-heading">
+      <section id="ledger" aria-labelledby="ledger-heading">
         <div class="panel-head">
-          <div>
-            <h2 id="ledger-heading">First-Party Studio Acceptance Ledger</h2>
-            <p class="lead" style="margin:0;font-size:0.86rem;">Stored strictly in Origin B's IndexedDB with ECDSA P-256 owner receipts.</p>
-          </div>
-          <button type="button" class="btn btn-secondary" id="refresh-ledger-btn">Refresh Ledger</button>
+          <h2 id="ledger-heading">Studio ledger</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="refresh-ledger-btn">Refresh ledger</button>
         </div>
-
-        <div class="metric-grid" aria-label="Studio commit counters">
-          <div class="metric-tile">
-            <span class="metric-label">Owner Mutations</span>
-            <span class="metric-val" id="metric-mutations">0</span>
-          </div>
-          <div class="metric-tile">
-            <span class="metric-label">Accepted Editions</span>
-            <span class="metric-val" id="metric-editions">0</span>
-          </div>
-          <div class="metric-tile">
-            <span class="metric-label">Duplicate Writes</span>
-            <span class="metric-val" id="metric-duplicates">0</span>
-          </div>
+        <p class="lead">Saved editions and signed receipts stay in this browser. We check the audio and captions before saving.</p>
+        <div class="metric-grid" aria-label="Studio totals">
+          <div><span>Studio saves</span><strong id="metric-mutations">0</strong></div>
+          <div><span>Editions</span><strong id="metric-editions">0</strong></div>
+          <div><span>Duplicates</span><strong id="metric-duplicates">0</strong></div>
         </div>
-
-        <div id="accepted-editions-list">
-          <p class="status-banner">No cleared narrator packages committed yet. Withdraw a sentence on Origin A (Narrator Vault) and hand off the cleared cuts to see verified audio + ECDSA P-256 receipts appear here.</p>
+        <div id="accepted-editions-list" aria-live="polite">
+          <p class="status-banner">Checking this browser for approved editions…</p>
         </div>
-      </article>
-    </section>
+      </section>
+    </div>
 
-    <section class="panel" aria-labelledby="compliance-heading" style="margin-bottom:22px;">
+    <section id="sign-off" class="wrap sign-off" aria-labelledby="compliance-heading">
       <div class="panel-head">
         <div>
-          <h2 id="compliance-heading">Studio Broadcast Compliance Sign-Off</h2>
-          <p class="lead" style="margin:0;font-size:0.86rem;">Same authoritative function used by the studio form and the <code>edition_compliance_specialist</code> agent.</p>
+          <p class="eyebrow">Producer review</p>
+          <h2 id="compliance-heading">Sign off for broadcast</h2>
+          <p class="lead">Check the draft against its slot and leave a short note for this session. Leave out private details.</p>
         </div>
-        <span class="pill" id="studio-state-version">State v0</span>
+        <span class="pill" id="studio-state-version">Version 0</span>
       </div>
-
       <form id="compliance-form" novalidate>
-        <div class="grid-two" style="margin-bottom:0;">
+        <div class="fields">
           <div class="field-row">
-            <label for="selected-cut-select">Edition Draft to Inspect</label>
+            <label for="selected-cut-select">Draft to check</label>
             <select id="selected-cut-select" name="cutId">
-              <option value="radio_feature">radio_feature — Mill Street 1998 Documentary (16–32s)</option>
-              <option value="promo_teaser">promo_teaser — Season 4 Promo Trailer (8.5–14s)</option>
+              <option value="radio_feature">Documentary feature (16–32 s)</option>
+              <option value="promo_teaser" selected>Season 4 promo trailer (8.5–14 s)</option>
             </select>
           </div>
           <div class="field-row">
-            <label for="producer-note-input">Producer Broadcast Sign-Off Note (Non-Sensitive)</label>
-            <input id="producer-note-input" name="producerNote" type="text" maxlength="240" placeholder="e.g., Slot timing verified for Sunday 19:00 broadcast">
+            <label for="producer-note-input">Producer’s note</label>
+            <input id="producer-note-input" name="producerNote" type="text" maxlength="240" placeholder="Timing checked for Sunday at 19:00">
           </div>
         </div>
         <div class="action-bar">
-          <button type="button" class="btn btn-secondary" id="select-draft-btn">Check Selected Draft Slot</button>
-          <button type="submit" class="btn" id="record-compliance-btn">Record Studio Compliance Sign-Off</button>
+          <button type="button" class="btn btn-secondary" id="select-draft-btn">Check slot length</button>
+          <button type="submit" class="btn" id="record-compliance-btn">Record sign-off</button>
         </div>
-        <div id="compliance-feedback" class="status-banner" role="status" aria-live="polite">Ready. Select an edition draft or ask the Studio Assistant below.</div>
+        <div id="compliance-feedback" class="status-banner" role="status" aria-live="polite">Select a draft to check its length.</div>
       </form>
     </section>
 
-    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading">Ask Harborlight Community Radio Studio</h2>
-      <p>Inspect 48 kHz clip placements, broadcast slot constraints, release terms, or record studio compliance sign-off using our 2-agent Neuro SAN network (<code>producer_desk</code> + <code>edition_compliance_specialist</code>).</p>
-      <p class="assistant-note">Your messages and this studio page's public data go directly to the LLM provider you choose in AI model settings below (Otari, OpenRouter, or BYOK). Irreversible compliance sign-offs always require your browser confirmation.</p>
-      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the studio desk directly.</p>
+    <section id="assistant" class="wrap section assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the Studio Assistant</h2>
+      <p class="lead">Ask about an edit, broadcast time or release terms. Choose <strong>Connect with Otari</strong>, <strong>Connect with OpenRouter</strong> or bring your own key (BYOK). Your provider receives your messages and public studio details. The assistant asks before recording a sign-off.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… The studio desk works without AI.</p>
       <div id="agent-app">
         <div data-ns-slot="header"></div>
         <div class="assistant-panels">
@@ -140,9 +133,17 @@
     </section>
   </main>
 
-  <footer class="studio-footer">
-    <span>Harborlight Community Radio Studio · Synthetic Demo Origin B · Apache-2.0</span>
-    <span>Protected by self-hosted Agent Customs · Zero third-party analytics · <code>/.well-known/agent-card.json</code></span>
+  <footer class="wrap">
+    <span>Harborlight Community Radio · Fictional broadcast · Apache-2.0</span>
+    <span>Only approved edits arrive here. The original stays in the Narrator Vault.</span>
   </footer>
+  <dialog id="tour-dialog" aria-labelledby="tour-heading">
+    <div class="tour-head">
+      <h2 id="tour-heading">Only These Seconds <em>· 2-min tour</em></h2>
+      <form method="dialog"><button type="submit" aria-label="Close tour" autofocus>×</button></form>
+    </div>
+    <div class="tour-screen"></div>
+    <p class="tour-error" role="status" hidden>Video unavailable here. <a href="https://github.com/YusufNik/only-these-seconds/releases/download/v1.0.0/only-these-seconds-demo.mp4" target="_blank" rel="noreferrer">Open the tour on GitHub ↗</a></p>
+  </dialog>
 </body>
 </html>

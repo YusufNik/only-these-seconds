@@ -1,13 +1,13 @@
 {
   "interviewId": "mill-street-1998-master",
   "title": "Mill Street Bakery \u2014 1998 Flood Oral History (Synthetic Demo Fixture)",
-  "voice": "en-GB-SoniaNeural",
+  "voice": "Kokoro-82M (0.65 bf_isabella + 0.35 bf_emma)",
   "sampleRate": 48000,
   "channels": 1,
   "bitsPerSample": 16,
-  "totalSamples": 1346042,
-  "durationSec": 28.043,
-  "wavBytes": 2692368,
+  "totalSamples": 1282736,
+  "durationSec": 26.724,
+  "wavBytes": 2565704,
   "cues": [
     {
       "id": "cue-1",
@@ -16,10 +16,10 @@
       "sensitivity": "public",
       "text": "In winter ninety-eight, the Mill Street bakery kept its ovens lit through the flood so neighbors had warm bread.",
       "startSample": 0,
-      "endSample": 303728,
+      "endSample": 295692,
       "startSec": 0.0,
-      "endSec": 6.328,
-      "durationSec": 6.328,
+      "endSec": 6.16,
+      "durationSec": 6.16,
       "privateNote": ""
     },
     {
@@ -28,11 +28,11 @@
       "speaker": "Maren (Narrator)",
       "sensitivity": "public",
       "text": "Every morning at six, three students hauled flour sacks up the dry steps.",
-      "startSample": 312368,
-      "endSample": 543796,
-      "startSec": 6.508,
-      "endSec": 11.329,
-      "durationSec": 4.821,
+      "startSample": 304332,
+      "endSample": 503292,
+      "startSec": 6.34,
+      "endSec": 10.485,
+      "durationSec": 4.145,
       "privateNote": ""
     },
     {
@@ -41,11 +41,11 @@
       "speaker": "Maren (Narrator)",
       "sensitivity": "sensitive_third_party",
       "text": "My brother-in-law Tom nearly lost his flat that March and quietly borrowed rent money from the parish fund.",
-      "startSample": 552436,
-      "endSample": 837139,
-      "startSec": 11.509,
-      "endSec": 17.44,
-      "durationSec": 5.931,
+      "startSample": 511932,
+      "endSample": 797188,
+      "startSec": 10.665,
+      "endSec": 16.608,
+      "durationSec": 5.943,
       "privateNote": "Names brother-in-law Tom's private rent debt and parish hardship loan; narrator requests removal before broadcast."
     },
     {
@@ -54,11 +54,11 @@
       "speaker": "Maren (Narrator)",
       "sensitivity": "public",
       "text": "When the river finally dropped in April, the footbridge reopened with bunting along the rail.",
-      "startSample": 845779,
-      "endSample": 1088312,
-      "startSec": 17.62,
-      "endSec": 22.673,
-      "durationSec": 5.053,
+      "startSample": 805828,
+      "endSample": 1039746,
+      "startSec": 16.788,
+      "endSec": 21.661,
+      "durationSec": 4.873,
       "privateNote": ""
     },
     {
@@ -67,11 +67,11 @@
       "speaker": "Maren (Narrator)",
       "sensitivity": "public",
       "text": "We baked forty sourdough loaves that Sunday and handed every single one across the counter.",
-      "startSample": 1096952,
-      "endSample": 1346042,
-      "startSec": 22.853,
-      "endSec": 28.043,
-      "durationSec": 5.189,
+      "startSample": 1048386,
+      "endSample": 1282736,
+      "startSec": 21.841,
+      "endSec": 26.724,
+      "durationSec": 4.882,
       "privateNote": ""
     }
   ]

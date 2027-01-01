@@ -7,12 +7,12 @@ import { VaultApp } from "./js/vault-page.js";
 import { installCustomsGuard } from "./customs/guard.js";
 
 export class AssistantMount {
-  static GREETING = "I can show which Harborlight Studio cuts reuse any sentence in your Mill Street 1998 interview, withdraw specific seconds across every cut, propose CRUSE repairs if the trailer becomes too short, ask Harborlight Studio on Origin B after you approve a consent card, and seal a verified release package.";
+  static GREETING = "Ask me where Maren’s words appear or which opening would fit the trailer. I’ll ask before contacting the studio or sealing any edits.";
 
   static DIALOGS = {
     prepare_release_package: {
-      title: "Seal this cleared oral-history release package?",
-      sentence: "We will verify zero surviving forbidden samples and freeze these cleared WAV and WebVTT digests for Harborlight Studio. Raw master audio and private archive notes stay on this device.",
+      title: "Seal these edits for Harborlight Radio?",
+      sentence: "We’ll check the audio and captions for your edits and seal them for review. The original tape and private notes stay here.",
       confirm: "Seal release package",
       decline: "Keep editing",
     },
@@ -42,10 +42,23 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
 
+      const input = document.querySelector("#agent-app #ns-input");
+      if (input) {
+        for (const chip of document.querySelectorAll(".starters button")) {
+          chip.disabled = false;
+          chip.addEventListener("click", () => {
+            if (input.disabled) return;
+            input.value = chip.textContent.trim();
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            input.focus({ preventScroll: true });
+            input.scrollIntoView({ block: "center" });
+          });
+        }
+      }
       const needsKey = AssistantMount.needsKey(booted.engine);
       if (status) {
         status.textContent = needsKey
-          ? "Narrator Assistant ready (Connect with Otari, Connect with OpenRouter, or add a BYOK key below — or use the full zero-key Narrator Vault workbench above)."
+          ? "Choose a connection in AI model settings to send a message. Editing the tape needs no key."
           : "Narrator Assistant connected and protected by self-hosted Agent Customs.";
       }
       if (!needsKey) {
@@ -54,7 +67,7 @@ export class AssistantMount {
       return booted.engine;
     } catch (error) {
       if (status) {
-        status.textContent = "The Narrator Assistant could not load. You can still use the full zero-key Narrator Vault directly.";
+        status.textContent = "The assistant couldn’t load. You can still use all the editing tools above.";
       }
       console.error("Narrator Assistant startup failed", error);
       return null;
@@ -156,11 +169,11 @@ export class AssistantMount {
         return { refusal: check.reason };
       }
       return {
-        "Cleared Cuts": check.activeCuts.map((c) => `${c.cutId} (${c.outputDurationSec.toFixed(2)}s)`).join(", "),
-        "Forbidden Samples Excised": `${check.totalExcisedSamples.toLocaleString()} (0 surviving)`,
+        "Cleared Cuts": check.activeCuts.map((c) => `${c.title} (${c.outputDurationSec.toFixed(2)} s)`).join(", "),
+        "Audio removed": `${(check.totalExcisedSamples / 48000).toFixed(2)} s`,
         "Studio Destination": `${check.studioOrigin} (${check.editionId} Rev ${check.studioRevision})`,
         "Public Attribution": check.attribution,
-        "Stays Private on Device": "Master 48 kHz WAV, NR-4412-PRIVATE handle, embargo rationale",
+        "Stays Private on Device": "Original recording, archive ID and private notes",
         "Vault Version": String(check.expectedVersion),
       };
     }

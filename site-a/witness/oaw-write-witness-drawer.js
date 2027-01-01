@@ -39,11 +39,11 @@ function renderStrip(strip, snapshot, options) {
   const key = latest('keyStatus');
   const keyLabel = key && !['none', 'absent', 'off'].includes(key) ? '•••• Redacted' : 'No key reported';
   strip.replaceChildren(
-    shelf('Active router', latest('activeRouter') ?? latest('router') ?? options.routerLabel ?? 'Unreported'),
-    shelf('Key status', keyLabel, 'key'),
-    shelf('Contacted origins', origins.join(' · ') || 'None reported'),
-    shelf('sly_data boundary', summary(allowed) + ' allowed · ' + summary(blocked) + ' blocked'),
-    shelf('Dispatches | Saved | Duplicates', [snapshot.dispatches, snapshot.saved, snapshot.duplicates].join('  |  '), 'totals')
+    shelf('AI provider', latest('activeRouter') ?? latest('router') ?? options.routerLabel ?? 'Unreported'),
+    shelf('Access key', keyLabel, 'key'),
+    shelf('Sites contacted', origins.join(' · ') || 'None reported'),
+    shelf('Private fields', summary(allowed) + ' allowed · ' + summary(blocked) + ' blocked'),
+    shelf('Sent | Saved | Duplicates', [snapshot.dispatches, snapshot.saved, snapshot.duplicates].join('  |  '), 'totals')
   );
 }
 function download(bundle) {
@@ -54,7 +54,27 @@ function download(bundle) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-const tabs = ['Intents & locks', 'Spec §6 & Lost-Reply Fault Deck', 'Observations'];
+const tabs = ['Deliveries & Locks', 'Crash & Safety Tests (11)', 'Privacy & Contact Log'];
+const eventNames = {
+  security_guard: 'Agent Customs is ready',
+  consent_declined: 'Permission declined',
+  peer_read_cleared: 'Studio edits checked',
+  peer_read_error: 'Studio check incomplete',
+  package_sealed: 'Edits sealed',
+  partner_consent_card: 'Permission requested'
+};
+const checkNames = {
+  'Clean Adopter': 'Normal delivery', 'Broken Control': 'A site that saves twice',
+  'Composition cycle': 'Circular requests', 'Step budget': 'Too many steps',
+  'Peer origin': 'Unapproved site', 'Stalled public fetch': 'Slow connection'
+};
+const checkDetails = {
+  '1 dispatch · 1 saved · 0 dupes': 'Sent once · Saved once · No duplicates',
+  'Unknown → checked → committed': 'Save confirmed after reload',
+  'Second dispatch blocked': 'Second send blocked',
+  '2 mutations — CAUGHT!': 'Duplicate save detected',
+  'Altered digest rejected': 'Changed file rejected'
+};
 export class OawWriteWitness extends (globalThis.HTMLElement ?? class {}) {
   #witness;
   #options = {};
@@ -76,7 +96,7 @@ export class OawWriteWitness extends (globalThis.HTMLElement ?? class {}) {
     style.rel = 'stylesheet';
     style.href = new URL('./oaw-write-witness.css', import.meta.url).href;
     const frame = el('section', 'frame');
-    const title = el('span', 'title', 'Write witness');
+    const title = el('span', 'title', 'Delivery history');
     title.id = 'label';
     this.#toggle = button('', () => this.#expand(this.#region.hidden), 'toggle');
     this.#toggle.setAttribute('aria-controls', 'drawer');
@@ -173,21 +193,31 @@ export class OawWriteWitness extends (globalThis.HTMLElement ?? class {}) {
       const target = [...intents.querySelectorAll('button')].find(b => b.dataset.action === focus);
       (target ?? intents).focus({ preventScroll: true });
     }
-    if (!snapshot.intents.length) intents.append(el('p', 'empty', 'No write attempts yet.'));
+    if (!snapshot.intents.length) intents.append(el('p', 'empty', 'No deliveries yet. Your first delivery will appear here.'));
     const entries = [...snapshot.observations].reverse().map(({ time, type, kind, ...details }) => {
       const row = el('article', 'entry');
+      const event = type ?? kind ?? 'Activity';
       row.append(el('time', '', new Date(time).toLocaleTimeString()),
-        el('strong', '', type ?? kind ?? 'Observation'), el('pre', '', JSON.stringify(details, null, 2)));
+        el('strong', '', eventNames[event] ?? String(event).replaceAll('_', ' ')));
+      const contact = details.contacted === false ? 'No site contacted' : details.contactedOrigin ?? details.origin;
+      const info = [contact];
+      if (details.consent) info.push('Permission ' + details.consent);
+      if (details.sly_data) info.push(summary(details.sly_data.blocked) + ' private fields blocked');
+      const description = info.filter(Boolean).join(' · ');
+      if (description) row.append(el('p', 'resource', description));
+      else row.append(el('pre', '', JSON.stringify(details, null, 2)));
       return row;
     });
     stream.replaceChildren(...entries);
-    if (!entries.length) stream.append(el('p', 'empty', 'No observations recorded.'));
+    if (!entries.length) stream.append(el('p', 'empty', 'No activity yet.'));
   }
   #card(intent) {
     const card = el('article', 'card');
     const title = el('div', 'line');
-    const label = intent.state === 'unknown' ? 'UNKNOWN — LOCKED' : intent.state.toUpperCase();
-    title.append(el('strong', '', intent.action), el('span', 'badge ' + intent.state, label));
+    const label = { unknown: 'Reply missing · Locked', committed: 'Saved', refused: 'Declined',
+      prepared: 'Ready for review', dispatching: 'Sending', cancelled: 'Cancelled' }[intent.state] ?? intent.state;
+    const action = intent.action === 'accept_cleared_edition' ? 'Deliver cleared audio' : intent.action.replaceAll('_', ' ');
+    title.append(el('strong', '', action), el('span', 'badge ' + intent.state, label));
     const controls = el('div', 'actions');
     const add = (text, action, primary) => {
       const b = button(text, () => this.#act(intent, action, b), primary ? 'primary' : '');
@@ -195,12 +225,13 @@ export class OawWriteWitness extends (globalThis.HTMLElement ?? class {}) {
       b.disabled = this.#busy.has(b.dataset.action);
       controls.append(b);
     };
-    if (intent.state === 'unknown') add('Check Status (Reconcile)', 'status', true);
-    add('Verify Proof', 'verify');
-    add('Simulate 1-Byte Tamper', 'tamper');
-    add('Export JSON Proof', 'export');
-    card.append(title, el('p', 'resource', intent.owner + ' / ' + intent.resourceRef),
-      el('code', '', intent.intentId), controls);
+    if (intent.state === 'unknown') add('Check Status', 'status', true);
+    add('Verify Receipt', 'verify');
+    add('Test a Changed File', 'tamper');
+    add('Download Proof', 'export');
+    const reference = el('details');
+    reference.append(el('summary', '', 'Delivery reference'), el('code', '', intent.intentId));
+    card.append(title, el('p', 'resource', intent.owner + ' / ' + intent.resourceRef), reference, controls);
     return card;
   }
   async #act(intent, action, b) {
@@ -211,26 +242,26 @@ export class OawWriteWitness extends (globalThis.HTMLElement ?? class {}) {
       if (action === 'status') {
         const r = await (this.#options.onReconcile ?? witness.reconcile)(intent.intentId);
         this.#say(r.state === 'unknown' ? 'No verified reply. The attempt is still locked.' :
-          'Owner confirmed ' + r.state + '.', r.state === 'unknown');
+          r.state === 'committed' ? 'The site confirmed the save.' : 'The site declined the delivery.', r.state === 'unknown');
         return;
       }
       const proof = await witness.exportProof(intent.intentId);
       if (action === 'export') {
         await (this.#options.onExport ?? download)(proof);
-        this.#say('JSON proof exported.');
+        this.#say('Proof downloaded.');
         return;
       }
       const opts = { trustedHead: intent.head };
       if (this.#options.publicKeyJwk) opts.publicKeyJwk = this.#options.publicKeyJwk;
       const result = await witness.verifyProof(proof, opts);
-      if (!result.ok) return this.#say('Proof failed. ' + result.code, true);
+      if (!result.ok) return this.#say('Receipt check failed. ' + result.code, true);
       if (action === 'tamper') {
         const altered = await witness.verifyProof(tamperOneByte(proof), opts);
-        return this.#say(altered.ok ? 'Tamper missed.' : 'One-byte tamper detected. Original proof unchanged.', altered.ok);
+        return this.#say(altered.ok ? 'The change went undetected.' : 'A one-byte change was detected. The original is intact.', altered.ok);
       }
-      this.#say(result.pinned ? 'Chain and pinned owner signature verified.' :
-        result.ownerVerified ? 'Chain and signature verified. Owner key unpinned.' : 'Chain verified. No owner signature verified.');
-    } catch { this.#say('Could not complete that check. Refresh the witness and try again.', true); }
+      this.#say(result.pinned ? 'Receipt and trusted signature verified.' :
+        result.ownerVerified ? 'Receipt and signature verified. The signing key has not been independently confirmed.' : 'Records match. No verified signature yet.');
+    } catch { this.#say('Could not complete that check. Refresh the page and try again.', true); }
     finally {
       this.#busy.delete(b.dataset.action);
       b.disabled = false;
@@ -244,7 +275,7 @@ export class OawWriteWitness extends (globalThis.HTMLElement ?? class {}) {
     const list = el('ol', 'results');
     const progress = el('span', 'progress');
     progress.setAttribute('role', 'status');
-    const run = button('Run Full Proof Deck', async () => {
+    const run = button('Run All 11 Safety Checks', async () => {
       run.disabled = true;
       list.replaceChildren();
       progress.textContent = 'Running…';
@@ -254,18 +285,18 @@ export class OawWriteWitness extends (globalThis.HTMLElement ?? class {}) {
           onRow({ name, pass, detail }) {
             const row = el('li', 'line');
             row.append(el('span', 'badge ' + (pass ? 'committed' : 'bad'), pass ? 'PASS' : 'FAIL'),
-              el('strong', '', name), el('span', 'detail', detail));
+              el('strong', '', checkNames[name] ?? name), el('span', 'detail', checkDetails[detail] ?? detail));
             list.append(row);
             progress.textContent = list.childElementCount + ' checked';
           }
         });
         progress.textContent = result.passed + ' passed · ' + result.failed + ' failed';
-      } catch { progress.textContent = 'Deck interrupted.'; }
+      } catch { progress.textContent = 'Checks interrupted.'; }
       finally { run.disabled = false; }
     }, 'primary');
     const line = el('div', 'line');
     line.append(run, progress);
-    panel.append(line, el('p', 'hint', 'Isolated fixtures. No site writes or external requests.'), list);
+    panel.append(line, el('p', 'hint', 'These checks run locally. They won’t contact another site or save a delivery.'), list);
   }
 }
 

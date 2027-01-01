@@ -20,8 +20,8 @@ test("Studio EDL catalog exposes exact 48 kHz clip ranges for both cuts without 
   assert.equal(plan.sampleRate, 48000);
   assert.equal(plan.cuts.length, 2);
   const teaser = plan.cuts.find((c) => c.cutId === "promo_teaser");
-  assert.equal(teaser.clips[0].startSample, 552436);
-  assert.equal(teaser.clips[0].endSample, 837139);
+  assert.equal(teaser.clips[0].startSample, 511932);
+  assert.equal(teaser.clips[0].endSample, 797188);
   assert.equal(JSON.stringify(plan).includes("NR-4412"), false);
 
   const terms = getReleaseTermsSnapshot();

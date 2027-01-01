@@ -91,6 +91,7 @@ dd, .card, .line, .entry { overflow-wrap: anywhere; }
 .line, .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .line { justify-content: space-between; }
 .resource { margin: 5px 0 0; }
+.card summary { margin-top: 6px; cursor: pointer; color: var(--muted); font-size: 13px; }
 code, pre, time, .empty, .detail, .hint, .progress { color: var(--muted); font-size: 13px; }
 code, pre { font-family: ui-monospace, monospace; }
 pre { white-space: pre-wrap; margin-bottom: 0; }

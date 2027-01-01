@@ -48,7 +48,7 @@ test("real 48 kHz spoken WAV fixture parses cleanly and strips private LIST/INFO
         maxDurationSec: 14.0,
         clips: [
           { clipId: "hook", startSample: cue3.startSample, endSample: cue3.endSample },
-          { clipId: "close", startSample: 1096952, endSample: master.sampleCount },
+          { clipId: "close", startSample: 1048386, endSample: master.sampleCount },
         ],
       },
     ],
@@ -112,7 +112,7 @@ test("VaultPage enforces expectedVersion, duration compliance, repair choices, a
   assert.equal(refusedStale.ok, false);
   assert.match(refusedStale.reason, /Stale vault version/);
 
-  // Apply insert_opening repair -> trailer rises to ~11.52s -> seal succeeds
+  // Apply insert_opening repair -> trailer rises to ~11.04s -> seal succeeds
   const repaired = await page.applyRepair("insert_opening");
   assert.equal(repaired.ok, true);
   assert.equal(page.version, 2);

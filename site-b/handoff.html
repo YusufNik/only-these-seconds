@@ -3,50 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Harborlight Studio — Sealed Cut Acceptance &amp; Reconciliation</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%238c5200'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fbf8f3' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23fbf8f3'/%3E%3C/svg%3E">
+  <title>Harborlight Radio — Confirm delivery</title>
+  <meta name="theme-color" content="#142029">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142029'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffc267' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ffc267'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./editorial.css">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./js/handoff.js"></script>
 </head>
-<body>
+<body class="handoff">
   <header class="origin-bar">
     <div class="origin-bar-inner">
-      <div class="brand-lockup">
-        <span class="studio-badge">Origin B · Top-Level Window</span>
-        <p class="brand-title">Harborlight Studio · Sealed Handoff</p>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <circle cx="18" cy="14" r="3" fill="currentColor"/>
+          <path d="M12 8a8.5 8.5 0 0 0 0 12M24 8a8.5 8.5 0 0 1 0 12M8 4a14 14 0 0 0 0 20M28 4a14 14 0 0 1 0 20M18 17l-6 15m6-15 6 15m-10-5h8"/>
+        </svg>
+        Harborlight Radio
       </div>
-      <span class="origin-pill" id="handoff-origin-pill">Verifying origin…</span>
+      <span class="origin-pill" id="handoff-origin-pill">Origin B</span>
     </div>
   </header>
-
   <main class="handoff-shell">
-    <section class="panel" aria-labelledby="handoff-title">
-      <p class="eyebrow" id="handoff-eyebrow">Cross-Origin Owner Verification</p>
-      <h1 id="handoff-title">Waiting for authenticated handoff channel…</h1>
-      <p class="lead" id="handoff-subtitle">
-        This window accepts connections only from the configured Narrator Vault origin via an authenticated <code>MessageChannel</code>.
-        Zero audio or tokens are ever passed in the URL.
-      </p>
-
+    <section aria-labelledby="handoff-title">
+      <p class="eyebrow" id="handoff-eyebrow">Studio confirmation</p>
+      <h1 id="handoff-title">Connecting to the Narrator Vault…</h1>
+      <p class="lead" id="handoff-subtitle">We’ll check who sent the edits before showing them here. This window’s address contains no audio or access keys.</p>
+      <div id="handoff-status" class="status-banner" role="status" aria-live="polite" hidden></div>
       <div id="handoff-body"></div>
-
       <div id="handoff-fault-box" class="fault-toggle-box" hidden>
         <label for="inject-drop-reply">
           <input type="checkbox" id="inject-drop-reply">
-          <span>
-            <strong>Simulate Lost Acknowledgement (Fault Injection):</strong>
-            Commit this edition durably ONCE into Harborlight Studio's first-party IndexedDB, then intentionally drop the reply back to the Narrator Vault so you can reload Site A and prove <strong>1 dispatch · 1 saved cut · 0 duplicate writes</strong>.
-          </span>
+          <span><strong>Simulate lost reply</strong>Save once, then withhold the receipt. Reload the Narrator Vault with F5 and choose “Check studio status” to recover it.</span>
         </label>
       </div>
-
       <div id="handoff-actions" class="action-bar" hidden>
-        <button type="button" class="btn" id="handoff-confirm-btn">Accept &amp; Save Verified Edition</button>
-        <button type="button" class="btn btn-secondary" id="handoff-decline-btn">Decline &amp; Request Recut</button>
+        <button type="button" class="btn" id="handoff-confirm-btn">Accept &amp; save edition</button>
+        <button type="button" class="btn btn-secondary" id="handoff-decline-btn">Decline &amp; request recut</button>
       </div>
-
-      <div id="handoff-status" class="status-banner" role="status" aria-live="polite" hidden></div>
     </section>
+    <a href="./" class="desk-link">← Back to the studio desk</a>
   </main>
 </body>
 </html>
