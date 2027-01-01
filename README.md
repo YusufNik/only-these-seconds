@@ -6,13 +6,17 @@
 
 Built for the **Cognizant Open Agentic Web Challenge** (MVP Profile 0.3, Apache-2.0, £0.00 hosting, £0.00 publisher inference).
 
-### Live Two-Origin Deployment (Independent HTTPS Hosts)
+### Live Two-Origin Deployment, Demo Video & Ecosystem Links
 
-| Role | Origin & Hosting | Live URL | Network & Discovery |
-|---|---|---|---|
-| **Origin A — Narrator Vault** | Firebase Hosting (`web.app`, £0.00 Spark tier) | **https://only-these-seconds.web.app/** | [`agent-manifest.json`](https://only-these-seconds.web.app/agent-manifest.json) · [`narrator_vault.network.json`](https://only-these-seconds.web.app/narrator_vault.network.json) · [`agent-card.json`](https://only-these-seconds.web.app/.well-known/agent-card.json) |
-| **Origin B — Harborlight Studio** | GitHub Pages (`github.io`, £0.00) | **https://yusufnik.github.io/only-these-seconds/** | [`agent-manifest.json`](https://yusufnik.github.io/only-these-seconds/agent-manifest.json) · [`harborlight_studio.network.json`](https://yusufnik.github.io/only-these-seconds/harborlight_studio.network.json) · [`agent-card.json`](https://yusufnik.github.io/only-these-seconds/.well-known/agent-card.json) |
-| **Reusable Community Package** | Zero-dependency ES module + Web Component | [`packages/oaw-write-witness/`](packages/oaw-write-witness/README.md) | 31/31 unit tests (Node 22 & 24) · 11/11 live Spec §6 & Lost-Reply Fault Deck · Trusted Types & AgentGuard clean |
+| Deliverable | Host / Registry | Live Link |
+|---|---|---|
+| **Origin A — Narrator Vault** | Firebase Hosting (`web.app`, £0.00 Spark tier) | **https://only-these-seconds.web.app/** ([`manifest`](https://only-these-seconds.web.app/agent-manifest.json) · [`network`](https://only-these-seconds.web.app/narrator_vault.network.json) · [`agent-card`](https://only-these-seconds.web.app/.well-known/agent-card.json)) |
+| **Origin B — Harborlight Studio** | GitHub Pages (`github.io`, £0.00) | **https://yusufnik.github.io/only-these-seconds/** ([`manifest`](https://yusufnik.github.io/only-these-seconds/agent-manifest.json) · [`network`](https://yusufnik.github.io/only-these-seconds/harborlight_studio.network.json) · [`agent-card`](https://yusufnik.github.io/only-these-seconds/.well-known/agent-card.json)) |
+| **1:54 Broadcast Demo Video (1080p)** | GitHub Release `v1.0.0` + Captions | **[Watch / Download MP4 (1:54, 1080p)](https://github.com/YusufNik/only-these-seconds/releases/tag/v1.0.0)** · [SRT Captions](docs/demo/only-these-seconds-demo.srt) |
+| **Reusable Community Package** | Zero-dependency ES module + Web Component | [`packages/oaw-write-witness/`](packages/oaw-write-witness/README.md) (31/31 tests · 11/11 Fault Deck · Trusted Types & AgentGuard clean) |
+| **Ecosystem Directory & Discovery** | `agentic-web` + NANDA Index | **[PR #526 (`docs/agentic_websites.md`)](https://github.com/cognizant-ai-labs/agentic-web/pull/526)** · **NANDA Index Registered** (`only-these-seconds-narrator-vault`, `harborlight-community-radio-studio`) |
+
+[![Only These Seconds — 1:54 Demo Video Cover](docs/demo/demo-thumbnail.png)](https://github.com/YusufNik/only-these-seconds/releases/tag/v1.0.0)
 
 ---
 

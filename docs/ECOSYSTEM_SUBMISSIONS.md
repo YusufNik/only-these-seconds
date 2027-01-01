@@ -4,18 +4,24 @@ All live endpoints below are verified HTTP 200 with `Access-Control-Allow-Origin
 
 ---
 
-## 1. `cognizant-ai-labs/agentic-web` — `docs/agentic_websites.md` Row Proposal
+## 1. `cognizant-ai-labs/agentic-web` — `docs/agentic_websites.md` Directory PR (SUBMITTED)
 
-Ready to append to `docs/agentic_websites.md` in a PR to `cognizant-ai-labs/agentic-web`:
+- **Pull Request:** `https://github.com/cognizant-ai-labs/agentic-web/pull/526`
 
 ```markdown
-| [Only These Seconds (Narrator Vault)](https://only-these-seconds.web.app/) | Oral-history narrator vault keeping 48 kHz master audio locally, excising withdrawn sentences across every studio cut, repairing shortened trailers with CRUSE, and reconciling cross-origin handoffs via `oaw-write-witness` + self-hosted Agent Customs. | [Harborlight Studio](https://yusufnik.github.io/only-these-seconds/) | [YusufNik/only-these-seconds](https://github.com/YusufNik/only-these-seconds) |
-| [Harborlight Community Radio Studio](https://yusufnik.github.io/only-these-seconds/) | Independent community radio cut desk exposing read-only 48 kHz EDLs and release terms (`get_cut_plan`, `get_release_terms`) plus top-level SHA-256 verification & idempotent ECDSA P-256 IndexedDB acceptance. | — | [YusufNik/only-these-seconds](https://github.com/YusufNik/only-these-seconds) |
+|https://only-these-seconds.web.app/|Only These Seconds| Oral-history consent vault where a narrator keeps a 48 kHz master recording locally, withdraws a single sentence across every derivative studio cut (excising exact PCM samples and stripping all RIFF metadata), repairs shortened broadcast slots with CRUSE, and delivers cleared WAVs to an independent studio origin behind reload-safe ECDSA P-256 write locks (`oaw-write-witness`) and self-hosted Agent Customs. Zero-key workbench works immediately; live chat supports Connect with Otari, OpenRouter, and BYOK. Open source (Apache-2.0): https://github.com/YusufNik/only-these-seconds| YusufNik | [Link](https://only-these-seconds.web.app/narrator_vault.network.json) |
+|https://yusufnik.github.io/only-these-seconds/|Harborlight Community Radio Studio (Only These Seconds peer)| Independent community radio producer origin publishing 48 kHz edit decision lists and broadcast release terms via a strictly read-only bridge (`get_cut_plan`, `get_release_terms`), plus a top-level sealed handoff window that independently verifies WAV/WebVTT SHA-256 digests and commits at most once into first-party IndexedDB with ECDSA P-256 receipts. Open source (Apache-2.0): https://github.com/YusufNik/only-these-seconds| YusufNik | [Link](https://yusufnik.github.io/only-these-seconds/harborlight_studio.network.json) |
 ```
 
 ---
 
-## 2. A2A & NANDA Index Discovery URLs
+## 2. NANDA Index Registration (REGISTERED — HTTP 201)
+
+Registered both live A2A Agent Cards on `https://nest.projectnanda.org/api/agents`:
+- **Origin A (`only-these-seconds-narrator-vault`):** `insertedId: 6b373b6d46cbd7aee63daafa` · `facts_url: https://only-these-seconds.web.app/.well-known/agent-card.json`
+- **Origin B (`harborlight-community-radio-studio`):** `insertedId: 6b373b6e46cbd7aee63daafb` · `facts_url: https://yusufnik.github.io/only-these-seconds/.well-known/agent-card.json`
+
+## 3. A2A & Discovery Endpoints
 
 Both origins publish standard `/.well-known/agent-card.json` (A2A), `/.well-known/nsdeploy.json`, `/.well-known/nsdeploy-agent.json`, and signed ECDSA P-256 `/.well-known/agentguard-attestation.json`:
 

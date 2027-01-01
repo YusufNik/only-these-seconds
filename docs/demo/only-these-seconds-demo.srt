@@ -1,0 +1,48 @@
+1
+00:00:00,400 --> 00:00:06,331
+▶ Master 48 kHz Audio (Cue 3): “My brother-in-law Tom nearly lost his flat
+that March and quietly borrowed rent money from the parish fund.”
+
+2
+00:00:06,581 --> 00:00:11,144
+“I said yes to the interview. I never said yes to that sentence in the
+trailer.”
+
+3
+00:00:11,500 --> 00:00:28,366
+Origin A keeps 48 kHz master on-device. After consent, Agent Customs clears
+Origin B's cut plan (Rev 4).
+
+4
+00:00:28,700 --> 00:00:47,920
+569,406 samples excised (0 surviving, 0 metadata chunks). Adaptive Repair
+restores trailer to 11.52 s.
+
+5
+00:00:48,167 --> 00:00:54,037
+▶ Rebuilt Cleared Trailer WAV (0 forbidden samples): “…neighbors had warm
+bread. [Splice] We baked forty sourdough loaves that Sunday…”
+
+6
+00:00:54,237 --> 00:00:56,382
+Audible byte proof: Cue 3 is physically absent from the rebuilt 48 kHz WAV.
+
+7
+00:00:56,667 --> 00:01:12,905
+Origin B verifies WAV & VTT SHA-256 digests, commits once to IndexedDB, then
+drops the reply.
+
+8
+00:01:13,300 --> 00:01:27,350
+After F5 reload, oaw-write-witness keeps Send locked. Reconcile proves 1
+dispatch · 1 saved · 0 duplicates.
+
+9
+00:01:27,767 --> 00:01:41,698
+Live Mozilla Otari + CRUSE + Agent Customs Lock 2 · Drop-in oaw-write-
+witness (11/11) & Benchmark (12/12).
+
+10
+00:01:42,216 --> 00:01:53,214
+Stage 1 PASS (27/27) · AgentGuard 100 (A+) & 6/6 Red-Team · Agent Customs
+CLEARED · £0.00 Hosting

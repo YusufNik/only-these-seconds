@@ -7,3 +7,7 @@ node_modules/
 CREDENTIALS*.md
 results/
 tmp/
+
+# Demo MP4 distributed via GitHub Release v1.0.0 (local copy kept in docs/demo/)
+docs/demo/*.mp4
+

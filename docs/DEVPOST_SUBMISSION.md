@@ -5,6 +5,8 @@
 **Live Origin A (Narrator Vault):** `https://only-these-seconds.web.app/`  
 **Live Origin B (Harborlight Community Radio Studio):** `https://yusufnik.github.io/only-these-seconds/`  
 **GitHub Repository:** `https://github.com/YusufNik/only-these-seconds`  
+**Demo Video (1:54, 1080p MP4 + SRT + Thumbnail):** `https://github.com/YusufNik/only-these-seconds/releases/tag/v1.0.0` (local ready-to-upload copy: `docs/demo/only-these-seconds-demo.mp4`)  
+**Ecosystem Submissions:** `cognizant-ai-labs/agentic-web` [PR #526](https://github.com/cognizant-ai-labs/agentic-web/pull/526) · NANDA Index registered (`only-these-seconds-narrator-vault`, `harborlight-community-radio-studio`)  
 **Target Judges:** Babak Hodjat (Cognizant AI Lab — Neuro SAN / CRUSE), Prof. Ramesh Raskar (MIT NANDA), Prof. Risto Miikkulainen (UT Austin / Cognizant AI Lab), Toto Bille (Mozilla.ai / Otari), Madisen Taylor (AI Commons — Social Good)
 
 ---
