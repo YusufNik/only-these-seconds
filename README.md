@@ -12,11 +12,11 @@ Built for the **Cognizant Open Agentic Web Challenge** (MVP Profile 0.3, Apache-
 |---|---|---|
 | **Origin A — Narrator Vault** | Firebase Hosting (`web.app`, £0.00 Spark tier) | **https://only-these-seconds.web.app/** ([`manifest`](https://only-these-seconds.web.app/agent-manifest.json) · [`network`](https://only-these-seconds.web.app/narrator_vault.network.json) · [`agent-card`](https://only-these-seconds.web.app/.well-known/agent-card.json)) |
 | **Origin B — Harborlight Studio** | GitHub Pages (`github.io`, £0.00) | **https://yusufnik.github.io/only-these-seconds/** ([`manifest`](https://yusufnik.github.io/only-these-seconds/agent-manifest.json) · [`network`](https://yusufnik.github.io/only-these-seconds/harborlight_studio.network.json) · [`agent-card`](https://yusufnik.github.io/only-these-seconds/.well-known/agent-card.json)) |
-| **1:54 Broadcast Demo Video (1080p)** | GitHub Release `v1.0.0` + Captions | **[Watch / Download MP4 (1:54, 1080p)](https://github.com/YusufNik/only-these-seconds/releases/tag/v1.0.0)** · [SRT Captions](docs/demo/only-these-seconds-demo.srt) |
-| **Reusable Community Package** | Zero-dependency ES module + Web Component | [`packages/oaw-write-witness/`](packages/oaw-write-witness/README.md) (31/31 tests · 11/11 Fault Deck · Trusted Types & AgentGuard clean) |
+| **<2-Min Keynote Demo Video (1080p)** | GitHub Release `v2.0.0` + Captions + Embedded Site Tour | **[Watch / Download MP4 (1:54, 1080p)](https://github.com/YusufNik/only-these-seconds/releases/tag/v2.0.0)** · [SRT Captions](docs/demo/only-these-seconds-demo.srt) · Built-in **`▶ 2-min tour`** modal on both live sites |
+| **Reusable Community Package** | Zero-dependency ES module + Web Component | [`packages/oaw-write-witness/`](packages/oaw-write-witness/README.md) (31/31 tests · 11/11 Safety Checks · Trusted Types & AgentGuard clean) |
 | **Ecosystem Directory & Discovery** | `agentic-web` + NANDA Index | **[PR #526 (`docs/agentic_websites.md`)](https://github.com/cognizant-ai-labs/agentic-web/pull/526)** · **NANDA Index Registered** (`only-these-seconds-narrator-vault`, `harborlight-community-radio-studio`) |
 
-[![Only These Seconds — 1:54 Demo Video Cover](docs/demo/demo-thumbnail.png)](https://github.com/YusufNik/only-these-seconds/releases/tag/v1.0.0)
+[![Only These Seconds — Keynote Demo Video Cover](docs/demo/demo-thumbnail.png)](https://github.com/YusufNik/only-these-seconds/releases/tag/v2.0.0)
 
 ---
 
@@ -39,13 +39,13 @@ Every check below was executed against the live public HTTPS URLs (`https://only
 ## What It Proves in 60 Seconds
 
 1. **Audible Sample-Exact Multi-Cut Redaction (Strictly Browser-Local):**
-   A narrator holds a 48 kHz mono 16-bit PCM oral-history interview (`mill-street-interview.wav`, 28.04 s, 1,346,042 samples, synthetic spoken fixture owned by the entrant) strictly inside **Origin A (Narrator Vault)**.
-   When the narrator withdraws one sensitive sentence (`cue-3`, 11.51–17.44 s, `284,703` samples), deterministic PCM code excises those exact source samples across **both** of **Origin B's (Harborlight Community Radio Studio)** derivative edits:
-   - **Documentary Radio Feature:** `28.04 s → 22.11 s` (`284,703` samples removed, `0` surviving forbidden samples)
-   - **Season 4 Promo Trailer** *(the cut the producer forgot still reused that clip!)*: `11.12 s → 5.19 s` (`284,703` samples removed, `0` surviving forbidden samples)
-   - **Total:** **`569,406` forbidden samples (`11.86 s`) physically excised from exported WAV bytes**, **`0` RIFF/LIST metadata chunks** (`NR-4412-PRIVATE` stripped completely), and **remapped WebVTT captions** with zero residual text.
+   A narrator holds a 48 kHz mono 16-bit PCM oral-history interview (`mill-street-interview.wav`, `26.72 s`, `1,282,736` samples, natural-voice synthetic spoken fixture owned by the entrant) strictly inside **Origin A (Narrator Vault)**.
+   When the narrator withdraws one sensitive sentence (`Sentence 3` / `cue-3`, `10.67–16.61 s`, `285,256` samples), deterministic PCM code excises those exact source samples across **both** of **Origin B's (Harborlight Community Radio Studio)** derivative edits:
+   - **Documentary Radio Feature:** `26.72 s → 20.78 s` (`285,256` samples removed, `0` surviving forbidden samples)
+   - **Season 4 Promo Trailer** *(the cut the producer forgot still reused that clip!)*: `10.83 s → 4.88 s` (`285,256` samples removed, `0` surviving forbidden samples)
+   - **Total:** **`570,512` forbidden samples (`11.89 s`) physically excised from exported WAV bytes**, **`0` RIFF/LIST metadata chunks** (`NR-4412-PRIVATE` stripped completely), and **remapped WebVTT captions** with zero residual text.
 2. **Adaptive Repair Studio & CRUSE Proposals:**
-   Excising `cue-3` drops the Promo Trailer below Harborlight Studio's `8.50 s` broadcast slot minimum (`3.31 s` shortfall). The UI dynamically morphs into an **Adaptive Repair Studio** (and the Neuro SAN front agent emits CRUSE v1 choice cards) offering three verified repairs: replace hook with approved `cue-1` (`11.52 s`), replace hook with approved `cue-4` (`10.24 s`), or hold the trailer and release the documentary only.
+   Excising Sentence 3 drops the Promo Trailer below Harborlight Studio's `8.50 s` broadcast slot minimum (`3.62 s` shortfall). The UI dynamically morphs into an **Adaptive Repair Studio** (and the Neuro SAN front agent emits CRUSE v1 choice cards) offering three verified repairs: **Open with the bakery** (`Sentence 1`, `11.04 s`), **Open with the footbridge** (`Sentence 4`, `9.76 s`), or **Hold the trailer** and release the documentary only (`20.78 s`).
 3. **Real Two-Origin Multi-Agent Federation + Self-Hosted Agent Customs:**
    - **Origin A (`site-a/`):** 2-agent Neuro SAN network (`narrator_concierge` + `rights_conflict_specialist` isolating irreversible sealing) + self-hosted **Agent Customs** (`installCustomsGuard(..., { strict: true, locks: true })` + `guard.openPartner()` for zero-key cross-origin bridge reads). Raw master WAV, archive handle `NR-4412-PRIVATE`, and private embargo rationale stay strictly on-device (`allow.to_downstream.sly_data: []`).
    - **Origin B (`site-b/`):** 2-agent Neuro SAN leaf network (`producer_desk` + `edition_compliance_specialist`), strictly read-only action bridge (`get_cut_plan`, `get_release_terms` with literal exact `callerOrigins`), and a dedicated top-level **Sealed Handoff & Reconciliation Window** (`handoff.html` over authenticated `MessageChannel`).
@@ -60,13 +60,13 @@ Every check below was executed against the live public HTTPS URLs (`https://only
 
 ## Visual Walkthrough
 
-| Narrator Vault (Origin A) — Sample-Exact Cut & Adaptive Repair | Sealed Top-Level Studio Handoff (Origin B) |
+| Origin A — Narrator Vault (Editorial Hero & Dual-Track Preview) | Origin B — Harborlight Community Radio Studio (Cut Desk) |
 |---|---|
-| ![Origin A Adaptive Repair](docs/screenshots/02_site_a_repair_morphed.png) | ![Origin B Sealed Handoff](docs/screenshots/03_site_b_handoff_confirm.png) |
+| ![Origin A Hero](docs/screenshots/origin-a-hero.png) | ![Origin B Hero](docs/screenshots/origin-b-hero.png) |
 
-| Write Witness 11/11 Fault Deck & 12-Case Benchmark | Harborlight Studio First-Party Acceptance Ledger (Origin B) |
+| Sample-Exact Cut & Adaptive Trailer Repair (`11.04 s`) | Write Witness (11/11 Safety Checks) & Studio Ledger (`0` Duplicates) |
 |---|---|
-| ![Write Witness Fault Deck and Benchmark](docs/screenshots/07_site_a_fault_deck_and_bench.png) | ![Origin B Acceptance Ledger](docs/screenshots/06_site_b_accepted_ledger.png) |
+| ![Origin A Repaired Cuts](docs/screenshots/origin-a-vault-repaired.png) | ![Origin B Acceptance Ledger](docs/screenshots/origin-b-studio-ledger.png) |
 
 ---
 
