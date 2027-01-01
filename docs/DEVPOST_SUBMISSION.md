@@ -34,5 +34,14 @@
 2. **Reciprocal Stateless Public Bridge (`check_quote_plan`, `callerOrigins: ["*"]`):** Any agentic website can call `https://only-these-seconds.web.app/narrator_vault` to verify whether proposed edit intervals preserve protected quotes (`intact` / `omitted` / `split`) without seeing any audio.
 3. **Reproducible Benchmarks (`docs/BENCHMARK_PAPER.md`):** 10,000/10,000 privacy & 10,000/10,000 protected-quote adversarial trials (`1.21 GB` WAV verified, `0` leaked samples vs. `73.22%` naive leakage); 1,000/1,000 real-baseline fault trials (`163` naive / `327` client-only / `1,000` Write Witness); 480-site ecosystem survey (`77.8%` lack idempotency, `86.1%` lack signed receipts); 93/93 automated tests.
 
+### Verified Live Security & Conformance Proof (All 3 Origins)
+- **Official Stage 1 (`conformance/check_site.mjs`, headless Chrome):** `PASS` on Origin A, Origin B, and Origin C (`S1..R1` + `P1..P6`).
+- **Live Cross-Origin Federation (`check_partner.mjs`):** `OK` across all 5 live edges (`A→B`, `A→C`, `A→Cutline`, `A→Agent Customs`, `Cutline→A`).
+- **AgentGuard (`--depth 1 --policy strict --redteam`):** `100 (A+) Direct · 100 (A+) Effective · 6/6 (100%) Red-Team · ALLOW` on all 3 live HTTPS origins.
+- **Agent Customs (`--strict`):** `CLEARED` (`16/16` Origin A, `15/15` Origin B, `15/15` Origin C).
+- **`oaw-write-witness check --strict`:** `CLEARED` (`8/8 PASS, 0 WARN, 0 FAIL`) on all 3 live HTTPS origins.
+- **Live E2E & Privacy:** `0` browser console/page errors across all 4 live pages; `0` HTTP/HTTPS requests during local BYO WAV/MP3 import.
+- **Honest Limits:** Fictional school vote and publishers; synthetic default demo voice (or bring your own local recording); browser-local IndexedDB ledgers; protects participating workflows before delivery only (cannot control later copies or judge wider editorial context). Open PR `cognizant-ai-labs/agentic-web#526`.
+
 ### Mozilla Otari Feedback Note (Required Devpost Field)
 > Integrating Mozilla Otari (`alibaba/qwen3.8-flash` via both our capped publisher-funded Cloud Run proxy and direct browser **Connect with Otari** PKCE OAuth) ran our multi-origin Neuro SAN tool calls and CRUSE cards reliably. **Concrete improvement:** adding least-privilege OAuth `scope` narrowing (e.g. `scope=models:invoke` instead of workspace-wide sandbox/MCP scopes on the consent screen) plus automatic US/EU region routing so static sites need only a single "Connect with Otari" button would make visitor onboarding smoother and easier to trust.

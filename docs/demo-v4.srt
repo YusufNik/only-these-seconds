@@ -1,0 +1,43 @@
+1
+00:00:00,743 --> 00:00:03,038
+Original (2.30 s): “I do NOT support closing our school.”
+
+2
+00:00:03,472 --> 00:00:05,557
+Radio cut without “not” (2.09 s): “I do support closing our school.”
+
+3
+00:00:05,907 --> 00:00:12,783
+Same voice. Same recording. One missing word flips her vote.
+
+4
+00:00:13,017 --> 00:00:19,385
+Underline a sentence: keep these words together, or leave them out.
+
+5
+00:00:20,967 --> 00:00:29,534
+Her browser checks two live publishers: 8s podcast vs 5s radio.
+
+6
+00:00:29,984 --> 00:00:37,193
+Radio edit drops “not” — blocked locally before any audio leaves.
+
+7
+00:00:37,850 --> 00:00:46,755
+Live Cutline sees timings only (0 words, 0 audio) · trims 3.90 s of pauses.
+
+8
+00:00:48,200 --> 00:00:52,300
+4.10 s pause trim: “I do not support closing our school. Keep it open.”
+
+9
+00:00:52,983 --> 00:00:58,721
+Approved in Harborlight’s window · Saved once, then the reply drops.
+
+10
+00:01:01,666 --> 00:01:09,915
+F5 reload: Send stays locked · Signed receipt verified: 1 copy, 0 duplicates.
+
+11
+00:01:10,950 --> 00:01:16,868
+Her original stays with her. Only These Seconds.
